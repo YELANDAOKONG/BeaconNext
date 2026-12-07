@@ -20,16 +20,18 @@ uniqueness.
 A user ID contains at most 20 characters. Built-in reserved IDs, such as
 `admin`, are unavailable, and administrators can add reserved IDs. Users can
 keep changing their user ID over the life of the account, subject to a limit
-of three changes per user per hour.
+of three changes per user in a rolling one-hour window.
 
 When a user changes their ID, Beacon reserves the old ID for a configurable
 period of seven days by default. During that period, the ID is unavailable to
 every user and references to it can redirect to the same account. The old ID
 becomes available for reuse once the reservation expires.
 
-An email address can belong to only one account per instance. The email address
-and user ID of a deactivated, banned, or deleted account remain unavailable for
-registration.
+An email address can belong to only one account per instance. Beacon stores
+email addresses with their original casing and compares them case-insensitively
+for uniqueness. An existing account retains its email address and user ID during
+account restrictions. The [deletion rules](#account-deletion) govern reuse after
+deletion.
 
 ## Roles and administration
 
@@ -63,12 +65,38 @@ Administrators who outrank the affected account can end a ban or suspension
 early. Any `Admin` can lift a sanction on a `User`, and any `Root` can lift a
 sanction on an `Admin`, regardless of which peer issued it.
 
+## Account deletion
+
+Users can request deletion of their own account. A request starts a configurable
+cooling-off period of seven days by default. During this period, users can sign
+in, read community content, perform account security operations, and cancel the
+deletion request. Community write operations are blocked. Deletion by an
+authorized administrator takes effect immediately and skips the cooling-off period.
+
+Once deletion takes effect, the account's user ID is reserved permanently and
+its email address becomes available for reuse. The account data enters a
+configurable waiting period of 30 days by default and is deleted when that period
+ends. Authorized administrators can process the retained data during this
+period. Account restoration during the waiting period is currently unavailable.
+
+## Account data archives
+
+Users can archive and download all their own account data at any time while they
+can sign in, including during a suspension or the deletion cooling-off period.
+
+For now, the application's full-account archive download is available through
+the account owner's self-service flow. Administrator permissions to process data
+do not grant unrestricted downloads of user archives. This application download
+restriction leaves `Beacon.Console` and its server-side privileges unaffected.
+Archiving preserves the original cleanup deadline for retained account data.
+
 ## Registration and email
 
 An instance can disable self-registration, require an invitation, or allow
 public registration. Administrators can create accounts in any mode. Beacon
-generates a random initial password for an administrator-created account and
-requires the user to change it on first sign-in.
+generates a random initial password for each administrator-created account. The
+administrator arranges private delivery of that password outside Beacon. The
+user must change it on first sign-in.
 
 ### Invitations
 
@@ -96,7 +124,8 @@ user can change the address directly.
 Email verification codes are used across flows, including registration,
 email changes, and account recovery. Administrators can configure their
 lifetime, resend interval, and attempt limit. The defaults are 10 minutes,
-60 seconds, and five attempts, respectively.
+60 seconds, and five attempts, respectively. Resending a code invalidates the
+previous code immediately.
 
 ### Bot challenges
 
@@ -110,9 +139,10 @@ affected flows stop until the challenge can be completed.
 When sign-in requires an account identifier, it accepts `@example` or
 `#GUID`. Email addresses are unavailable as sign-in identifiers.
 
-Users can sign in with a password or use a passkey for passwordless sign-in.
-When ordinary two-factor authentication (2FA) is enabled, password sign-in
-requires TOTP. Passkey sign-in can complete directly in that mode.
+Every account must have a password. A passkey is an independent passwordless
+sign-in method. When ordinary two-factor authentication (2FA) is enabled,
+password sign-in requires TOTP. Passkey sign-in can complete directly in that
+mode.
 
 Users can enable or disable ordinary 2FA. To enable advanced security
 protection, the user must bind and verify TOTP and confirm that they have saved
@@ -128,8 +158,8 @@ remain enabled and passkey sign-in also requires TOTP.
 
 ## Password reset and account recovery
 
-Password reset is a separate email-based flow. A user who runs out of recovery
-codes can arrange administrator assistance outside Beacon.
+Password reset is a separate self-service email flow. Users who need
+administrator assistance arrange it privately outside Beacon.
 
 Recovery codes are used exclusively in the dedicated account recovery flow.
 Each code consists of exactly 64 uppercase ASCII letters or digits (`A-Z`,
