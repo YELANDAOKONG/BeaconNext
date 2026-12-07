@@ -68,6 +68,9 @@ and profile details hidden by it become visible again. If Beacon adds private
 messaging, previously sent messages remain visible to their original
 participants during a ban.
 
+An authorized administrator can ban or suspend an account during its
+[deletion cooling-off period](#account-deletion).
+
 Administrators who outrank the affected account can end a ban or suspension
 early. Any `Admin` can lift a sanction on a `User`, and any `Root` can lift a
 sanction on an `Admin`, regardless of which peer issued it.
@@ -94,6 +97,9 @@ cooling-off period of seven days by default. During this period, users can sign
 in, read community content, perform account security operations, and cancel the
 deletion request. Community write operations are blocked. Deletion by an
 authorized administrator takes effect immediately and skips the cooling-off period.
+
+A ban or suspension applied during the cooling-off period immediately cancels
+the pending deletion request and ends its cooling-off period.
 
 Once deletion takes effect, all existing sessions and tokens are immediately
 revoked. The account's user ID is reserved permanently and its email address
