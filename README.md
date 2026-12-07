@@ -21,8 +21,8 @@ The development host serves the [OpenAPI document](http://localhost:5215/openapi
 
 ## Documentation
 
-- [Business design](BUSINESS.md) covers the product and its account, security,
-  and administration rules.
+- [Business design](BUSINESS.md) covers the product, accounts, authentication,
+  and instance operations.
 - [Architecture](ARCHITECTURE.md) describes the solution, technology stack,
   and deployment modes.
 - [Engineering standards](STANDARDS.md) defines the project's coding and

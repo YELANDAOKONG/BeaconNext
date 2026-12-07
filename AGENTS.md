@@ -6,7 +6,7 @@ These instructions apply to the entire repository.
 
 Read these documents before changing production code:
 
-1. BUSINESS.md defines the product boundary and terminology.
+1. [BUSINESS.md](BUSINESS.md) defines the product boundary and business rules.
 2. ARCHITECTURE.md defines component ownership and runtime semantics.
 3. STANDARDS.md defines coding, dependency, and verification rules.
 

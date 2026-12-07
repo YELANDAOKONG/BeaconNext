@@ -73,6 +73,32 @@ The repository contains the .NET 11 solution scaffold and package references. Th
 - **Display name.** A user can change their display name, such as
   `Example My User`.
 
+In the domain, `AccountIdentifier` wraps a nonempty GUID. `UserIdentifier`
+retains the original spelling and uses ordinal case-insensitive equality and
+hashing.
+
 See the [account rules](BUSINESS.md#accounts) for user ID changes, reserved
 IDs, and reuse.
 
+## Account lifecycle
+
+`AccountLifecycle` owns the transitions between active, deletion cooling-off,
+suspended, banned, memorialized, and deleted states. An active account enters
+the cooling-off period with a deletion request that has its own ID and deadline.
+Cancellation and completion match the pending request by ID. The deadline ends
+the cooling-off period, and a sanction applied before that deadline clears the
+request as part of the same transition.
+
+An active account can enter [memorial status](BUSINESS.md#memorial-accounts).
+The lifecycle stores the interaction setting and blocks sign-in. Revoking
+memorial status returns the account to active and clears the setting.
+
+An approved memorialization request and an authorized direct administrative
+action use the same lifecycle transition. The application checks whether a
+request came from the account owner or a designated trusted account, requires
+administrative approval for requests, and revokes existing sessions and tokens
+when memorial status begins. Account content is retained.
+
+Application use cases authorize account operations and coordinate effects such
+as session revocation, identifier reservations, and auditing. Persistence must
+reject concurrent updates based on a stale lifecycle state.

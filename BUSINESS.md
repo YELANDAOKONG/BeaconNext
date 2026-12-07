@@ -1,5 +1,24 @@
 # Beacon Business Design
 
+## Contents
+
+- [Product](#product)
+- [Accounts](#accounts)
+  - [Roles and administration](#roles-and-administration)
+  - [Account moderation](#account-moderation)
+  - [Memorial accounts](#memorial-accounts)
+  - [Account deletion](#account-deletion)
+  - [Account data archives](#account-data-archives)
+- [Registration and authentication](#registration-and-authentication)
+  - [Registration and email](#registration-and-email)
+  - [Authentication and security settings](#authentication-and-security-settings)
+  - [Password reset and account recovery](#password-reset-and-account-recovery)
+  - [Sessions and tokens](#sessions-and-tokens)
+- [Instance operations](#instance-operations)
+  - [System notifications and announcements](#system-notifications-and-announcements)
+  - [Maintenance](#maintenance)
+  - [Operation auditing](#operation-auditing)
+
 ## Product
 
 Beacon is a non-commercial, open-source social community for transgender
@@ -7,9 +26,7 @@ people, licensed under [AGPL-3.0](LICENSE). Beacon is non-federated. Each
 instance operates in isolation from other Beacon instances. Federation will
 be considered only in the distant future.
 
-This document defines account, authentication, and moderation rules, as well
-as system notifications, announcements, maintenance, and auditing. Individual
-social features will be designed separately.
+Individual social features will be designed separately.
 
 ## Accounts
 
@@ -34,7 +51,7 @@ for uniqueness. An existing account retains its email address and user ID during
 account restrictions. The [deletion rules](#account-deletion) govern reuse after
 deletion.
 
-## Roles and administration
+### Roles and administration
 
 | Role | Account management scope |
 | --- | --- |
@@ -52,10 +69,10 @@ with no accounts. The server operator uses `Beacon.Console` to create the first
 `Root` account.
 
 Fine-grained administrative permissions are deferred. This includes assigning
-individual administrators permission to send system notifications or publish
-system announcements.
+individual administrators permission to send
+[system notifications or publish system announcements](#system-notifications-and-announcements).
 
-## Account moderation
+### Account moderation
 
 | State | Effective restrictions | Duration |
 | --- | --- | --- |
@@ -75,7 +92,7 @@ Administrators who outrank the affected account can end a ban or suspension
 early. Any `Admin` can lift a sanction on a `User`, and any `Root` can lift a
 sanction on an `Admin`, regardless of which peer issued it.
 
-## Memorial accounts
+### Memorial accounts
 
 A user can designate multiple other accounts as trusted accounts. The user or
 any of their designated trusted accounts can submit a memorialization request
@@ -90,7 +107,7 @@ and all of its content is retained. An administrator must lift an active ban or
 suspension before setting memorial status. Memorial status and the account
 deletion cooling-off period are mutually exclusive.
 
-## Account deletion
+### Account deletion
 
 Users can request deletion of their own account. A request starts a configurable
 cooling-off period of seven days by default. During this period, users can sign
@@ -108,12 +125,13 @@ of 30 days by default and is deleted when that period ends. Authorized
 administrators can process the retained data during this period. Account
 restoration during the waiting period is currently unavailable.
 
-## Account data archives
+### Account data archives
 
 Users can request a one-time download of their own account data at any time
 while they can sign in, including during a suspension or the deletion
-cooling-off period. The archive includes personal audit records and excludes
-authentication credentials, password hashes, and other authentication secrets.
+cooling-off period. The archive includes [personal audit records](#operation-auditing)
+and excludes authentication credentials, password hashes, and other
+authentication secrets.
 
 For now, the application's full-account archive download is available through
 the account owner's self-service flow. Administrator permissions to process data
@@ -122,7 +140,9 @@ restriction leaves `Beacon.Console` and its server-side privileges unaffected.
 Account deletion has no separate archive-handling step. Archiving preserves
 the original cleanup deadline for retained account data.
 
-## Registration and email
+## Registration and authentication
+
+### Registration and email
 
 An instance can disable self-registration, require an invitation, or allow
 public registration. Administrators can create accounts in any mode. Beacon
@@ -130,7 +150,7 @@ generates a random initial password for each administrator-created account. The
 administrator arranges private delivery of that password outside Beacon. The
 initial password has no expiration. The user must change it on first sign-in.
 
-### Invitations
+#### Invitations
 
 The instance configures who can issue invitations and can set separate rules
 for the kinds of invitations administrators and regular users can issue. The
@@ -138,7 +158,7 @@ permitted number of uses, expiration, revocation, and email binding can each
 be configured independently. Submitting a registration application consumes
 one use of the invitation.
 
-### Email verification and changes
+#### Email verification and changes
 
 If email delivery is enabled, users verify their email address before completing
 self-registration. Users with an unverified address must verify it at their
@@ -160,14 +180,14 @@ lifetime, resend interval, and attempt limit. The defaults are 10 minutes,
 60 seconds, and five attempts, respectively. Resending a code invalidates the
 previous code immediately.
 
-### Bot challenges
+#### Bot challenges
 
 Administrators can configure a bot challenge, such as a Cloudflare challenge,
 per flow. This includes public registration, invitation registration, sign-in,
 and account recovery. If a configured challenge service is unavailable, the
 affected flows stop until the challenge can be completed.
 
-### Registration review
+#### Registration review
 
 After completing the required verification steps, including email verification
 when email delivery is enabled, applicants answer a question if registration
@@ -189,7 +209,7 @@ pool, depending on the instance configuration.
 
 Automated answer checking and multiple-choice questions are deferred.
 
-## Authentication and security settings
+### Authentication and security settings
 
 When sign-in requires an account identifier, it accepts `@example` or
 `#GUID`. Email addresses are unavailable as sign-in identifiers.
@@ -211,7 +231,7 @@ remain enabled and passkey sign-in also requires TOTP.
 | Generate a new set of recovery codes from account settings | Passkey, TOTP, or password. |
 | Disable advanced security protection | Password and either TOTP or a passkey. If email delivery is enabled, also verify the current email address. Ordinary 2FA stays enabled after this action. |
 
-## Password reset and account recovery
+### Password reset and account recovery
 
 Password reset is a separate self-service email flow. Completing the reset
 revokes existing sessions and their tokens. The account's TOTP, passkeys, and
@@ -236,7 +256,7 @@ invalidates the remaining recovery codes, and issues a new set. Existing
 passkeys remain bound to the account, and the user can remove them through
 account settings.
 
-## Sessions and tokens
+### Sessions and tokens
 
 | Setting | Default |
 | --- | --- |
@@ -249,7 +269,9 @@ The previous Refresh Token becomes invalid immediately. Completing account
 recovery or signing out of all devices immediately revokes all existing sessions
 and invalidates their Access and Refresh Tokens.
 
-## System notifications and announcements
+## Instance operations
+
+### System notifications and announcements
 
 Each account has its own inbox for in-app system notifications. All administrators
 can send system notifications and publish system announcements.
@@ -257,7 +279,7 @@ can send system notifications and publish system announcements.
 System announcements appear in a shared inbox available to all accounts. The
 inbox retains previous announcements alongside new ones.
 
-## Maintenance
+### Maintenance
 
 While maintenance mode is active, regular community pages show a public
 maintenance page accessible without signing in. It displays the instance's
@@ -266,9 +288,9 @@ maintenance-mode response. The maintenance announcement appears only while
 maintenance mode is active.
 
 Regular-user sign-in and token refresh are paused during maintenance. Existing
-sessions expire on their normal schedule. When maintenance ends, users with
-valid sessions can resume using the community. Users whose sessions have
-expired must sign in again.
+[sessions](#sessions-and-tokens) expire on their normal
+schedule. When maintenance ends, users with valid sessions can resume using
+the community. Users whose sessions have expired must sign in again.
 
 Administrators can sign in through the dedicated administration entry during
 maintenance. They can toggle maintenance mode through the administration API or
@@ -278,15 +300,15 @@ Normal authentication and audit rules apply to administrative operations.
 Background tasks continue to run, including account data cleanup, sanction
 expiry, and notification delivery.
 
-## Operation auditing
+### Operation auditing
 
 Every operation generates an audit record, including operations performed by
 administrators. Beacon keeps personal and administrative audit records separate.
 
 - **Personal audit.** Only the account owner can view records of their own
   operations, including account security actions. Personal audit records are
-  deleted with the rest of the account data at the end of the cleanup waiting
-  period.
+  deleted with the rest of the account data at the end of the
+  [cleanup waiting period](#account-deletion).
 - **Administrative audit.** Any administrator can view and search the account
   and system management actions performed by other administrators. Actions
   performed through `Beacon.Console` are marked as `Console` in this audit log.
