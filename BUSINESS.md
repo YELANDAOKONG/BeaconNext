@@ -4,7 +4,8 @@
 
 Beacon is a non-commercial, open-source social community for transgender
 people, licensed under [AGPL-3.0](LICENSE). Beacon is non-federated. Each
-instance operates independently.
+instance operates in isolation from other Beacon instances. Federation will
+be considered only in the distant future.
 
 This document defines the account, authentication, and moderation rules.
 Individual social features will be designed separately.
@@ -17,8 +18,9 @@ defines user ID characters, stored casing, and case-insensitive lookup and
 uniqueness.
 
 A user ID contains at most 20 characters. Built-in reserved IDs, such as
-`admin`, are unavailable, and administrators can add reserved IDs. Each user
-can change their user ID up to three times per hour.
+`admin`, are unavailable, and administrators can add reserved IDs. Users can
+keep changing their user ID over the life of the account, subject to a limit
+of three changes per user per hour.
 
 When a user changes their ID, Beacon reserves the old ID for a configurable
 period of seven days by default. During that period, the ID is unavailable to
@@ -78,9 +80,9 @@ be configured independently.
 ### Email verification and changes
 
 If email delivery is enabled, users verify their email address before completing
-registration. When an instance enables email delivery, existing users with an
-unverified address must verify it at their next sign-in before accessing the
-community.
+self-registration. Users with an unverified address must verify it at their
+next sign-in before accessing the community. This applies to administrator-created
+accounts and accounts created before email delivery was enabled.
 
 If email delivery is disabled, public and invitation registration remain
 available according to the registration mode. A user's email address remains
@@ -91,9 +93,10 @@ Changing an email address requires verification of both the old and new
 addresses when email delivery is enabled. When email delivery is disabled, the
 user can change the address directly.
 
-Administrators can configure the email verification code lifetime, resend
-interval, and attempt limit. The defaults are 10 minutes, 60 seconds, and five
-attempts, respectively.
+Email verification codes are used across flows, including registration,
+email changes, and account recovery. Administrators can configure their
+lifetime, resend interval, and attempt limit. The defaults are 10 minutes,
+60 seconds, and five attempts, respectively.
 
 ### Bot challenges
 
@@ -128,9 +131,10 @@ remain enabled and passkey sign-in also requires TOTP.
 Password reset is a separate email-based flow. A user who runs out of recovery
 codes can arrange administrator assistance outside Beacon.
 
-Each recovery code consists of exactly 64 uppercase ASCII letters or digits
-(`A-Z`, `0-9`). An instance issues 10 codes per set by default. Administrators
-can configure the number of codes and the recovery session lifetime, which
+Recovery codes are used exclusively in the dedicated account recovery flow.
+Each code consists of exactly 64 uppercase ASCII letters or digits (`A-Z`,
+`0-9`). An instance issues 10 codes per set by default. Administrators can
+configure the number of codes and the recovery session lifetime, which
 defaults to 30 minutes from session creation.
 
 When email delivery is enabled, account recovery requires both email
@@ -154,4 +158,4 @@ account settings.
 
 Both token lifetimes are configurable. Beacon rotates the Refresh Token on each
 refresh. Completing account recovery or signing out of all devices immediately
-invalidates previously issued Access Tokens for the affected account.
+revokes all existing sessions and invalidates their Access and Refresh Tokens.
