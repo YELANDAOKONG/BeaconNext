@@ -1,6 +1,18 @@
 # Beacon Architecture
 
-Beacon is a single-project ASP.NET Core backend. The `Beacon` project contains business features and infrastructure code. Controllers handle HTTP API requests.
+Beacon is an ASP.NET Core backend organized into domain, application, and
+infrastructure projects. The `Beacon` Web host handles HTTP API requests and
+composes the application and infrastructure. `Beacon.Console` is the server
+administration CLI. `Beacon.Worker` is reserved for a future background host.
+
+`Beacon.Domain` owns business rules. `Beacon.Application` owns use cases and
+their contracts. `Beacon.Infrastructure` implements persistence and integrations
+such as caching, messaging, and email.
+
+## Domain and persistence models
+
+Domain models and database entity models must always remain independent, with
+distinct types for each.
 
 ## Technology stack
 
@@ -29,7 +41,7 @@ SQLite and PostgreSQL are the supported database options. SQL Server support is 
 
 Store the SQLite database file on a persistent volume or in a host directory. In a cluster, all instances use the same Data Protection key store and application name.
 
-The repository contains the .NET 11 web host and package references. The stack and deployment modes describe the target architecture. Service registration and deployment configuration will follow this design.
+The repository contains the .NET 11 solution scaffold and package references. The stack and deployment modes describe the target architecture. Service registration and deployment configuration will follow this design.
 
 ## User identity
 

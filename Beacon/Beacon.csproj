@@ -8,62 +8,30 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-        <PackageReference Include="Consul" Version="1.8.0" />
-        <PackageReference Include="Fido2" Version="4.3.3" />
         <PackageReference Include="Fido2.AspNet" Version="4.3.3" />
-        <PackageReference Include="FluentValidation" Version="12.2.0" />
-        <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-        <PackageReference Include="MailKit" Version="5.0.0" />
-        <PackageReference Include="MassTransit" Version="8.3.6" />
-        <PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.3.6" />
-        <PackageReference Include="MassTransit.Kafka" Version="8.3.6" />
-        <PackageReference Include="MassTransit.Newtonsoft" Version="8.3.6" />
-        <PackageReference Include="MassTransit.RabbitMQ" Version="8.3.6" />
-        <PackageReference Include="MassTransit.Redis" Version="8.3.6" />
-        <PackageReference Include="MediatR" Version="12.5.0" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12"/>
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Caching.Redis" Version="2.3.0" />
-        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
         <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
         <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-        <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
         <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
         <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
         <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
-        <PackageReference Include="StackExchange.Redis" Version="3.5.0" />
         <PackageReference Include="System.Text.Json" Version="11.0.0" />
-        <PackageReference Include="ZiggyCreatures.FusionCache" Version="2.10.0" />
-        <PackageReference Include="ZiggyCreatures.FusionCache.Backplane.Memory" Version="2.10.0" />
-        <PackageReference Include="ZiggyCreatures.FusionCache.Backplane.StackExchangeRedis" Version="2.10.0" />
-        <PackageReference Include="ZiggyCreatures.FusionCache.Serialization.NewtonsoftJson" Version="2.10.0" />
-        <PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" Version="2.10.0" />
     </ItemGroup>
 
     <ItemGroup>
