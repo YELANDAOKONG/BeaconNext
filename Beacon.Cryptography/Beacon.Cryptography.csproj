@@ -10,4 +10,10 @@
       <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     </ItemGroup>
 
+    <ItemGroup>
+      <Folder Include="Algorithms\" />
+      <Folder Include="Core\" />
+      <Folder Include="Primitives\" />
+    </ItemGroup>
+
 </Project>
