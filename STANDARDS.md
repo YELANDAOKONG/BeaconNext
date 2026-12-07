@@ -3,6 +3,8 @@
 ## General rules
 
 - Prefer a small explicit surface over convenience APIs with hidden behavior.
+- When a requirement, the user's intent, or the expected behavior is unclear,
+  ask the user for clarification before proceeding on that point.
 - Keep the business documentation, `ARCHITECTURE.md`, and this file
   synchronized with material behavior changes.
 - Write project documentation in English.
