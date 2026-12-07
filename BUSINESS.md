@@ -7,8 +7,9 @@ people, licensed under [AGPL-3.0](LICENSE). Beacon is non-federated. Each
 instance operates in isolation from other Beacon instances. Federation will
 be considered only in the distant future.
 
-This document defines the account, authentication, and moderation rules.
-Individual social features will be designed separately.
+This document defines account, authentication, and moderation rules, as well
+as system notifications, announcements, and maintenance. Individual social
+features will be designed separately.
 
 ## Accounts
 
@@ -215,3 +216,19 @@ account settings.
 Both token lifetimes are configurable. Beacon rotates the Refresh Token on each
 refresh. Completing account recovery or signing out of all devices immediately
 revokes all existing sessions and invalidates their Access and Refresh Tokens.
+
+## System notifications and announcements
+
+Each account has its own inbox for in-app system notifications.
+
+System announcements appear in a shared inbox available to all accounts. The
+inbox retains previous announcements alongside new ones.
+
+## Maintenance
+
+Maintenance mode temporarily suspends normal community access while the
+instance is being maintained. Administrators manage maintenance mode and the
+maintenance announcement from the administration interface.
+
+The instance has a single maintenance announcement. It is displayed only while
+maintenance mode is active.
