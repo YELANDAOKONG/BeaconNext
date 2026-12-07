@@ -47,7 +47,9 @@ deletion.
 
 `Beacon.Console` runs on the instance server and has the highest administrative
 privileges. It can manage the instance and accounts of any role. Granting or
-revoking the `Root` role is performed through this CLI.
+revoking the `Root` role is performed through this CLI. A new instance starts
+with no accounts. The server operator uses `Beacon.Console` to create the first
+`Root` account.
 
 Fine-grained administrative permissions are deferred. This includes assigning
 individual administrators permission to send system notifications or publish
@@ -80,7 +82,8 @@ directly.
 
 The requester can choose whether other accounts can continue interacting with
 the account during memorial status. Sign-in is disabled for the memorialized
-account, and all of its content is retained.
+account, and all of its content is retained. Memorial status and the account
+deletion cooling-off period are mutually exclusive.
 
 ## Account deletion
 
@@ -120,7 +123,8 @@ user must change it on first sign-in.
 The instance configures who can issue invitations and can set separate rules
 for the kinds of invitations administrators and regular users can issue. The
 permitted number of uses, expiration, revocation, and email binding can each
-be configured independently.
+be configured independently. Submitting a registration application consumes
+one use of the invitation.
 
 ### Email verification and changes
 
@@ -157,6 +161,12 @@ After completing the required verification steps, including email verification
 when email delivery is enabled, applicants answer a question if registration
 questions are enabled. Every self-registration application then waits for manual
 review. An administrator decides whether to approve the application.
+
+Pending and rejected applications reserve their email address and user ID.
+Rejected applicants cannot reapply for now. If email delivery is enabled,
+Beacon sends the applicant the review outcome by email. Applicants can also
+check the outcome by attempting to sign in. Beacon reports pending review or
+rejection, and approved applicants proceed through normal sign-in.
 
 Administrators can enable or disable registration questions. They can configure
 a single question or a pool of questions. Applicants receive either a fixed
@@ -218,12 +228,15 @@ account settings.
 | Refresh Token lifetime | 30 days |
 
 Both token lifetimes are configurable. Beacon rotates the Refresh Token on each
-refresh. Completing account recovery or signing out of all devices immediately
-revokes all existing sessions and invalidates their Access and Refresh Tokens.
+successful refresh, extending the session with a new Refresh Token lifetime.
+The previous Refresh Token becomes invalid immediately. Completing account
+recovery or signing out of all devices immediately revokes all existing sessions
+and invalidates their Access and Refresh Tokens.
 
 ## System notifications and announcements
 
-Each account has its own inbox for in-app system notifications.
+Each account has its own inbox for in-app system notifications. All administrators
+can send system notifications and publish system announcements.
 
 System announcements appear in a shared inbox available to all accounts. The
 inbox retains previous announcements alongside new ones.
@@ -231,8 +244,12 @@ inbox retains previous announcements alongside new ones.
 ## Maintenance
 
 Maintenance mode temporarily suspends normal community access while the
-instance is being maintained. Administrators manage maintenance mode and the
-maintenance announcement from the administration interface.
+instance is being maintained. Administrators can sign in during maintenance
+and toggle maintenance mode through the dedicated administration API or
+interface. They can also edit the maintenance announcement from the
+administration interface. Regular users cannot sign in, and most regular-user
+operations are unavailable during maintenance. Background tasks continue to
+run, including account data cleanup, sanction expiry, and notification delivery.
 
 The instance has a single maintenance announcement. It is displayed only while
 maintenance mode is active.
@@ -243,9 +260,16 @@ Every operation generates an audit record, including operations performed by
 administrators. Beacon keeps personal and administrative audit records separate.
 
 - **Personal audit.** Only the account owner can view records of their own
-  operations, including account security actions.
+  operations, including account security actions. Personal audit records are
+  deleted with the rest of the account data at the end of the cleanup waiting
+  period.
 - **Administrative audit.** Any administrator can view and search the account
-  and system management actions performed by other administrators.
+  and system management actions performed by other administrators. Actions
+  performed through `Beacon.Console` are marked as `Console` in this audit log.
 
-Only `Beacon.Console` can clear audit logs. This restriction applies to every
-administrator role in the application, including `Root`.
+Administrative audit records associated with a deleted account have a separate
+retention period of 30 days by default after account deletion. This period can
+be configured independently of the account data retention period.
+
+Only `Beacon.Console` can manually clear audit logs. This restriction applies
+to every administrator role in the application, including `Root`.
