@@ -72,4 +72,9 @@
       </Content>
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="../Beacon.Application/Beacon.Application.csproj" />
+        <ProjectReference Include="../Beacon.Infrastructure/Beacon.Infrastructure.csproj" />
+    </ItemGroup>
+
 </Project>

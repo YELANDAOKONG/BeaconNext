@@ -8,6 +8,9 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["Beacon/Beacon.csproj", "Beacon/"]
+COPY ["Beacon.Application/Beacon.Application.csproj", "Beacon.Application/"]
+COPY ["Beacon.Domain/Beacon.Domain.csproj", "Beacon.Domain/"]
+COPY ["Beacon.Infrastructure/Beacon.Infrastructure.csproj", "Beacon.Infrastructure/"]
 RUN dotnet restore "Beacon/Beacon.csproj"
 COPY . .
 WORKDIR "/src/Beacon"

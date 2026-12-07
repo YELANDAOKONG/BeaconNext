@@ -14,4 +14,8 @@
         <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="../Beacon.Infrastructure/Beacon.Infrastructure.csproj" />
+    </ItemGroup>
+
 </Project>
