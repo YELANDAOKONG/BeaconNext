@@ -30,3 +30,15 @@ SQLite and PostgreSQL are the supported database options. SQL Server support is 
 Store the SQLite database file on a persistent volume or in a host directory. In a cluster, all instances use the same Data Protection key store and application name.
 
 The repository contains the .NET 11 web host and package references. The stack and deployment modes describe the target architecture. Service registration and deployment configuration will follow this design.
+
+## User identity
+
+- **GUID.** The globally unique, read-only identifier for a user within Beacon.
+- **User ID.** The `example` part of `@example`. A user can change their user
+  ID. It may contain only ASCII letters (`a-z`, `A-Z`), digits (`0-9`), and
+  underscores (`_`), and must contain at least one letter or digit. Store the
+  user ID with its original casing. Lookups and uniqueness checks are
+  case-insensitive, so `@Example` and `@example` resolve to the same user GUID.
+- **Display name.** A user can change their display name, such as
+  `Example My User`.
+
