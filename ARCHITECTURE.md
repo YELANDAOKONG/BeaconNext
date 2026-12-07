@@ -9,6 +9,15 @@ administration CLI. `Beacon.Worker` is reserved for a future background host.
 their contracts. `Beacon.Infrastructure` implements persistence and integrations
 such as caching, messaging, and email.
 
+The Web host, CLI, and Worker project reference the application and
+infrastructure projects. They share the EF Core providers, Data Protection,
+and Newtonsoft.Json dependencies declared in `Beacon.Infrastructure`.
+
+The CLI and Worker declare Generic Host and Serilog hosting dependencies.
+All three hosts declare OpenTelemetry hosting and OTLP export dependencies.
+The Web host owns ASP.NET Core HTTP integration, including OpenAPI and
+ASP.NET Core instrumentation.
+
 ## Domain and persistence models
 
 Domain models and database entity models must always remain independent, with
