@@ -65,6 +65,18 @@ Administrators who outrank the affected account can end a ban or suspension
 early. Any `Admin` can lift a sanction on a `User`, and any `Root` can lift a
 sanction on an `Admin`, regardless of which peer issued it.
 
+## Memorial accounts
+
+A user can designate multiple other accounts as trusted accounts. The user or
+any of their designated trusted accounts can submit a memorialization request
+for the user's account. For now, requests require administrator approval before
+they take effect. An administrator can also set or revoke memorial status
+directly.
+
+The requester can choose whether other accounts can continue interacting with
+the account during memorial status. Sign-in is disabled for the memorialized
+account, and all of its content is retained.
+
 ## Account deletion
 
 Users can request deletion of their own account. A request starts a configurable
