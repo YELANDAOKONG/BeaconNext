@@ -8,8 +8,8 @@ instance operates in isolation from other Beacon instances. Federation will
 be considered only in the distant future.
 
 This document defines account, authentication, and moderation rules, as well
-as system notifications, announcements, and maintenance. Individual social
-features will be designed separately.
+as system notifications, announcements, maintenance, and auditing. Individual
+social features will be designed separately.
 
 ## Accounts
 
@@ -48,6 +48,10 @@ deletion.
 `Beacon.Console` runs on the instance server and has the highest administrative
 privileges. It can manage the instance and accounts of any role. Granting or
 revoking the `Root` role is performed through this CLI.
+
+Fine-grained administrative permissions are deferred. This includes assigning
+individual administrators permission to send system notifications or publish
+system announcements.
 
 ## Account moderation
 
@@ -232,3 +236,16 @@ maintenance announcement from the administration interface.
 
 The instance has a single maintenance announcement. It is displayed only while
 maintenance mode is active.
+
+## Operation auditing
+
+Every operation generates an audit record, including operations performed by
+administrators. Beacon keeps personal and administrative audit records separate.
+
+- **Personal audit.** Only the account owner can view records of their own
+  operations, including account security actions.
+- **Administrative audit.** Any administrator can view and search the account
+  and system management actions performed by other administrators.
+
+Only `Beacon.Console` can clear audit logs. This restriction applies to every
+administrator role in the application, including `Root`.
