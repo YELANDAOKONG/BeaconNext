@@ -81,8 +81,10 @@ they take effect. An administrator can also set or revoke memorial status
 directly.
 
 The requester can choose whether other accounts can continue interacting with
-the account during memorial status. Sign-in is disabled for the memorialized
-account, and all of its content is retained. Memorial status and the account
+the account during memorial status. The transition immediately revokes all
+existing sessions and tokens. Sign-in is disabled for the memorialized account,
+and all of its content is retained. An administrator must lift an active ban or
+suspension before setting memorial status. Memorial status and the account
 deletion cooling-off period are mutually exclusive.
 
 ## Account deletion
@@ -93,22 +95,26 @@ in, read community content, perform account security operations, and cancel the
 deletion request. Community write operations are blocked. Deletion by an
 authorized administrator takes effect immediately and skips the cooling-off period.
 
-Once deletion takes effect, the account's user ID is reserved permanently and
-its email address becomes available for reuse. The account data enters a
-configurable waiting period of 30 days by default and is deleted when that period
-ends. Authorized administrators can process the retained data during this
-period. Account restoration during the waiting period is currently unavailable.
+Once deletion takes effect, all existing sessions and tokens are immediately
+revoked. The account's user ID is reserved permanently and its email address
+becomes available for reuse. Account data enters a configurable waiting period
+of 30 days by default and is deleted when that period ends. Authorized
+administrators can process the retained data during this period. Account
+restoration during the waiting period is currently unavailable.
 
 ## Account data archives
 
-Users can archive and download all their own account data at any time while they
-can sign in, including during a suspension or the deletion cooling-off period.
+Users can request a one-time download of their own account data at any time
+while they can sign in, including during a suspension or the deletion
+cooling-off period. The archive includes personal audit records and excludes
+authentication credentials, password hashes, and other authentication secrets.
 
 For now, the application's full-account archive download is available through
 the account owner's self-service flow. Administrator permissions to process data
 do not grant unrestricted downloads of user archives. This application download
 restriction leaves `Beacon.Console` and its server-side privileges unaffected.
-Archiving preserves the original cleanup deadline for retained account data.
+Account deletion has no separate archive-handling step. Archiving preserves
+the original cleanup deadline for retained account data.
 
 ## Registration and email
 
@@ -116,7 +122,7 @@ An instance can disable self-registration, require an invitation, or allow
 public registration. Administrators can create accounts in any mode. Beacon
 generates a random initial password for each administrator-created account. The
 administrator arranges private delivery of that password outside Beacon. The
-user must change it on first sign-in.
+initial password has no expiration. The user must change it on first sign-in.
 
 ### Invitations
 
@@ -162,11 +168,13 @@ when email delivery is enabled, applicants answer a question if registration
 questions are enabled. Every self-registration application then waits for manual
 review. An administrator decides whether to approve the application.
 
-Pending and rejected applications reserve their email address and user ID.
-Rejected applicants cannot reapply for now. If email delivery is enabled,
-Beacon sends the applicant the review outcome by email. Applicants can also
-check the outcome by attempting to sign in. Beacon reports pending review or
-rejection, and approved applicants proceed through normal sign-in.
+Pending and rejected applications reserve their email address and user ID. An
+administrator can close an application, correct its outcome, or release its
+reserved email address and user ID. Rejected applicants cannot reapply for now.
+If email delivery is enabled, Beacon sends the applicant the review outcome by
+email. Applicants can also check the outcome by attempting to sign in. Beacon
+reports pending review or rejection, and approved applicants proceed through
+normal sign-in.
 
 Administrators can enable or disable registration questions. They can configure
 a single question or a pool of questions. Applicants receive either a fixed
@@ -199,8 +207,10 @@ remain enabled and passkey sign-in also requires TOTP.
 
 ## Password reset and account recovery
 
-Password reset is a separate self-service email flow. Users who need
-administrator assistance arrange it privately outside Beacon.
+Password reset is a separate self-service email flow. Completing the reset
+revokes existing sessions and their tokens. The account's TOTP, passkeys, and
+advanced security protection remain in effect. Users who need administrator
+assistance arrange it privately outside Beacon.
 
 Recovery codes are used exclusively in the dedicated account recovery flow.
 Each code consists of exactly 64 uppercase ASCII letters or digits (`A-Z`,
