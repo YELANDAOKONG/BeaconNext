@@ -146,6 +146,20 @@ per flow. This includes public registration, invitation registration, sign-in,
 and account recovery. If a configured challenge service is unavailable, the
 affected flows stop until the challenge can be completed.
 
+### Registration review
+
+After completing the required verification steps, including email verification
+when email delivery is enabled, applicants answer a question if registration
+questions are enabled. Every self-registration application then waits for manual
+review. An administrator decides whether to approve the application.
+
+Administrators can enable or disable registration questions. They can configure
+a single question or a pool of questions. Applicants receive either a fixed
+question chosen by an administrator or one question selected at random from the
+pool, depending on the instance configuration.
+
+Automated answer checking and multiple-choice questions are deferred.
+
 ## Authentication and security settings
 
 When sign-in requires an account identifier, it accepts `@example` or
