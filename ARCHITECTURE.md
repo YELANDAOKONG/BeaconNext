@@ -42,3 +42,6 @@ The repository contains the .NET 11 web host and package references. The stack a
 - **Display name.** A user can change their display name, such as
   `Example My User`.
 
+See the [account rules](BUSINESS.md#accounts) for user ID changes, reserved
+IDs, and reuse.
+

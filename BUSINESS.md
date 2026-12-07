@@ -1,0 +1,157 @@
+# Beacon Business Design
+
+## Product
+
+Beacon is a non-commercial, open-source social community for transgender
+people, licensed under [AGPL-3.0](LICENSE). Beacon is non-federated. Each
+instance operates independently.
+
+This document defines the account, authentication, and moderation rules.
+Individual social features will be designed separately.
+
+## Accounts
+
+Beacon distinguishes the globally unique, read-only GUID, the editable user
+ID, and the editable display name. The [identity model](ARCHITECTURE.md#user-identity)
+defines user ID characters, stored casing, and case-insensitive lookup and
+uniqueness.
+
+A user ID contains at most 20 characters. Built-in reserved IDs, such as
+`admin`, are unavailable, and administrators can add reserved IDs. Each user
+can change their user ID up to three times per hour.
+
+When a user changes their ID, Beacon reserves the old ID for a configurable
+period of seven days by default. During that period, the ID is unavailable to
+every user and references to it can redirect to the same account. The old ID
+becomes available for reuse once the reservation expires.
+
+An email address can belong to only one account per instance. The email address
+and user ID of a deactivated, banned, or deleted account remain unavailable for
+registration.
+
+## Roles and administration
+
+| Role | Account management scope |
+| --- | --- |
+| `Root` | Manages `Admin` and `User` accounts. An instance can have multiple `Root` accounts. |
+| `Admin` | Manages `User` accounts. |
+| `User` | Regular community account. |
+
+`Root` is the highest administrative role in the application. `Root` and
+`Admin` accounts cannot perform administrative actions on peers of the same role.
+
+`Beacon.Console` runs on the instance server and has the highest administrative
+privileges. It can manage the instance and accounts of any role. Granting or
+revoking the `Root` role is performed through this CLI.
+
+## Account moderation
+
+| State | Effective restrictions | Duration |
+| --- | --- | --- |
+| `Banned` | Blocks sign-in, immediately revokes existing sessions and tokens, and hides the account's related content and profile details, including its avatar and display name. | Permanent by default. A ban can have an end time. |
+| `Suspended` | Allows sign-in and keeps existing sessions. Community access becomes read-only as soon as the suspension takes effect. Account security operations remain available, and existing content and profile details remain visible. | Permanent or until a specified end time. |
+
+An account can have only one of these states at a time. Banning a suspended
+account ends the suspension and starts the ban. When the ban ends, the content
+and profile details hidden by it become visible again. If Beacon adds private
+messaging, previously sent messages remain visible to their original
+participants during a ban.
+
+Administrators who outrank the affected account can end a ban or suspension
+early. Any `Admin` can lift a sanction on a `User`, and any `Root` can lift a
+sanction on an `Admin`, regardless of which peer issued it.
+
+## Registration and email
+
+An instance can disable self-registration, require an invitation, or allow
+public registration. Administrators can create accounts in any mode. Beacon
+generates a random initial password for an administrator-created account and
+requires the user to change it on first sign-in.
+
+### Invitations
+
+The instance configures who can issue invitations and can set separate rules
+for the kinds of invitations administrators and regular users can issue. The
+permitted number of uses, expiration, revocation, and email binding can each
+be configured independently.
+
+### Email verification and changes
+
+If email delivery is enabled, users verify their email address before completing
+registration. When an instance enables email delivery, existing users with an
+unverified address must verify it at their next sign-in before accessing the
+community.
+
+If email delivery is disabled, public and invitation registration remain
+available according to the registration mode. A user's email address remains
+unverified, and the user can use community features subject to their account
+status.
+
+Changing an email address requires verification of both the old and new
+addresses when email delivery is enabled. When email delivery is disabled, the
+user can change the address directly.
+
+Administrators can configure the email verification code lifetime, resend
+interval, and attempt limit. The defaults are 10 minutes, 60 seconds, and five
+attempts, respectively.
+
+### Bot challenges
+
+Administrators can configure a bot challenge, such as a Cloudflare challenge,
+per flow. This includes public registration, invitation registration, sign-in,
+and account recovery. If a configured challenge service is unavailable, the
+affected flows stop until the challenge can be completed.
+
+## Authentication and security settings
+
+When sign-in requires an account identifier, it accepts `@example` or
+`#GUID`. Email addresses are unavailable as sign-in identifiers.
+
+Users can sign in with a password or use a passkey for passwordless sign-in.
+When ordinary two-factor authentication (2FA) is enabled, password sign-in
+requires TOTP. Passkey sign-in can complete directly in that mode.
+
+Users can enable or disable ordinary 2FA. To enable advanced security
+protection, the user must bind and verify TOTP and confirm that they have saved
+their recovery codes. While advanced security protection is active, 2FA must
+remain enabled and passkey sign-in also requires TOTP.
+
+| Security action | Required verification |
+| --- | --- |
+| Disable ordinary 2FA | Password. Advanced security protection must be off. |
+| Remove a passkey | Password or TOTP. |
+| Generate a new set of recovery codes from account settings | Passkey, TOTP, or password. |
+| Disable advanced security protection | Password and either TOTP or a passkey. If email delivery is enabled, also verify the current email address. Ordinary 2FA stays enabled after this action. |
+
+## Password reset and account recovery
+
+Password reset is a separate email-based flow. A user who runs out of recovery
+codes can arrange administrator assistance outside Beacon.
+
+Each recovery code consists of exactly 64 uppercase ASCII letters or digits
+(`A-Z`, `0-9`). An instance issues 10 codes per set by default. Administrators
+can configure the number of codes and the recovery session lifetime, which
+defaults to 30 minutes from session creation.
+
+When email delivery is enabled, account recovery requires both email
+verification and a valid recovery code. When email delivery is disabled,
+validating a recovery code is sufficient. The code is single-use and is
+consumed as soon as verification succeeds and Beacon establishes the recovery
+session.
+
+The dedicated recovery session allows the user to reset their password and
+rebind TOTP. Completing recovery revokes all existing sessions and their tokens,
+invalidates the remaining recovery codes, and issues a new set. Existing
+passkeys remain bound to the account, and the user can remove them through
+account settings.
+
+## Sessions and tokens
+
+| Setting | Default |
+| --- | --- |
+| Access Token lifetime | 15 minutes |
+| Refresh Token lifetime | 30 days |
+
+Both token lifetimes are configurable. Beacon rotates the Refresh Token on each
+refresh. Completing account recovery or signing out of all devices immediately
+invalidates previously issued Access Tokens for the affected account.
