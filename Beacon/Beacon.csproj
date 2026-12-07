@@ -36,6 +36,7 @@
     <ItemGroup>
         <ProjectReference Include="../Beacon.Application/Beacon.Application.csproj" />
         <ProjectReference Include="../Beacon.Infrastructure/Beacon.Infrastructure.csproj" />
+        <ProjectReference Include="../Beacon.Persistence/Beacon.Persistence.csproj" />
     </ItemGroup>
 
 </Project>

@@ -11,6 +11,7 @@ COPY ["Beacon/Beacon.csproj", "Beacon/"]
 COPY ["Beacon.Application/Beacon.Application.csproj", "Beacon.Application/"]
 COPY ["Beacon.Domain/Beacon.Domain.csproj", "Beacon.Domain/"]
 COPY ["Beacon.Infrastructure/Beacon.Infrastructure.csproj", "Beacon.Infrastructure/"]
+COPY ["Beacon.Persistence/Beacon.Persistence.csproj", "Beacon.Persistence/"]
 RUN dotnet restore "Beacon/Beacon.csproj"
 COPY . .
 WORKDIR "/src/Beacon"

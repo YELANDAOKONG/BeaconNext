@@ -1,17 +1,23 @@
 # Beacon Architecture
 
-Beacon is an ASP.NET Core backend organized into domain, application, and
-infrastructure projects. The `Beacon` Web host handles HTTP API requests and
-composes the application and infrastructure. `Beacon.Console` is the server
-administration CLI. `Beacon.Worker` is reserved for a future background host.
+The `Beacon` ASP.NET Core host handles HTTP API requests. `Beacon.Console`
+is the server administration CLI. `Beacon.Worker` is reserved for a future
+background host.
 
-`Beacon.Domain` owns business rules. `Beacon.Application` owns use cases and
-their contracts. `Beacon.Infrastructure` implements persistence and integrations
-such as caching, messaging, and email.
+`Beacon.Domain` owns business models and rules. `Beacon.Application` owns use
+cases and their contracts. `Beacon.Persistence` owns EF Core contexts,
+database entity models, mappings, migrations, and implementations of the
+application's persistence contracts. `Beacon.Infrastructure` owns general-purpose
+caching, message transport, and email.
 
-The Web host, CLI, and Worker project reference the application and
-infrastructure projects. They share the EF Core providers, Data Protection,
-and Newtonsoft.Json dependencies declared in `Beacon.Infrastructure`.
+The Web host, CLI, and Worker reference the application, persistence, and
+infrastructure projects. Persistence and infrastructure each depend on
+`Beacon.Application`, which depends on `Beacon.Domain`.
+
+`Beacon.Persistence` declares the EF Core database providers and EF-backed
+integrations for Identity, Data Protection, and MassTransit. The Web startup
+project declares the EF Core design-time tools. `Beacon.Infrastructure`
+declares the FusionCache and Redis backplane dependencies.
 
 The CLI and Worker declare Generic Host and Serilog hosting dependencies.
 All three hosts declare OpenTelemetry hosting and OTLP export dependencies.
@@ -20,8 +26,12 @@ ASP.NET Core instrumentation.
 
 ## Domain and persistence models
 
-Domain models and database entity models must always remain independent, with
-distinct types for each.
+Domain models and database entities use distinct types. Domain models in
+`Beacon.Domain` express business rules and have no dependency on EF Core or
+database entity types. Database entities in `Beacon.Persistence` represent the
+database schema. Persistence implementations map between the two at the storage
+boundary. Application contracts use domain types or application-owned data
+types.
 
 ## Technology stack
 

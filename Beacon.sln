@@ -29,6 +29,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Console.Tests", "Bea
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Worker.Tests", "Beacon.Worker.Tests\Beacon.Worker.Tests.csproj", "{FE4DEB2A-2C85-4978-86B0-12E2E281A969}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Persistence", "Beacon.Persistence\Beacon.Persistence.csproj", "{92ECB87E-2EFD-4DB0-BB1C-FEF72A40C931}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Persistence.Tests", "Beacon.Persistence.Tests\Beacon.Persistence.Tests.csproj", "{D268AABD-8BDD-4055-A8CA-E8A4B20E1F3D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -83,5 +87,13 @@ Global
 		{FE4DEB2A-2C85-4978-86B0-12E2E281A969}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FE4DEB2A-2C85-4978-86B0-12E2E281A969}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FE4DEB2A-2C85-4978-86B0-12E2E281A969}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92ECB87E-2EFD-4DB0-BB1C-FEF72A40C931}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92ECB87E-2EFD-4DB0-BB1C-FEF72A40C931}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92ECB87E-2EFD-4DB0-BB1C-FEF72A40C931}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92ECB87E-2EFD-4DB0-BB1C-FEF72A40C931}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D268AABD-8BDD-4055-A8CA-E8A4B20E1F3D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D268AABD-8BDD-4055-A8CA-E8A4B20E1F3D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D268AABD-8BDD-4055-A8CA-E8A4B20E1F3D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D268AABD-8BDD-4055-A8CA-E8A4B20E1F3D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
