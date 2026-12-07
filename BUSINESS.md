@@ -243,16 +243,24 @@ inbox retains previous announcements alongside new ones.
 
 ## Maintenance
 
-Maintenance mode temporarily suspends normal community access while the
-instance is being maintained. Administrators can sign in during maintenance
-and toggle maintenance mode through the dedicated administration API or
-interface. They can also edit the maintenance announcement from the
-administration interface. Regular users cannot sign in, and most regular-user
-operations are unavailable during maintenance. Background tasks continue to
-run, including account data cleanup, sanction expiry, and notification delivery.
-
-The instance has a single maintenance announcement. It is displayed only while
+While maintenance mode is active, regular community pages show a public
+maintenance page accessible without signing in. It displays the instance's
+single maintenance announcement. Regular-user API requests return a
+maintenance-mode response. The maintenance announcement appears only while
 maintenance mode is active.
+
+Regular-user sign-in and token refresh are paused during maintenance. Existing
+sessions expire on their normal schedule. When maintenance ends, users with
+valid sessions can resume using the community. Users whose sessions have
+expired must sign in again.
+
+Administrators can sign in through the dedicated administration entry during
+maintenance. They can toggle maintenance mode through the administration API or
+interface and edit the announcement through the administration interface.
+Normal authentication and audit rules apply to administrative operations.
+
+Background tasks continue to run, including account data cleanup, sanction
+expiry, and notification delivery.
 
 ## Operation auditing
 

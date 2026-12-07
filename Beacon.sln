@@ -7,6 +7,16 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		compose.yaml = compose.yaml
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Domain", "Beacon.Domain\Beacon.Domain.csproj", "{6AD2AEAF-4E68-4B04-90EF-2452B1B484E0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Application", "Beacon.Application\Beacon.Application.csproj", "{7A7084E0-4A5B-40C1-A487-EDE85C8287FA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Infrastructure", "Beacon.Infrastructure\Beacon.Infrastructure.csproj", "{D1F64E55-826C-4EAE-AD9F-B8518C8DC325}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Console", "Beacon.Console\Beacon.Console.csproj", "{7CDBAE32-7FF4-4772-B51C-26B73646AC94}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Beacon.Worker", "Beacon.Worker\Beacon.Worker.csproj", "{19A1DF30-ADD5-4A31-B7FE-A3B78B6D5038}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -17,5 +27,25 @@ Global
 		{DC95EA02-EA71-414D-BD46-A2427868C380}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DC95EA02-EA71-414D-BD46-A2427868C380}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DC95EA02-EA71-414D-BD46-A2427868C380}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6AD2AEAF-4E68-4B04-90EF-2452B1B484E0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6AD2AEAF-4E68-4B04-90EF-2452B1B484E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6AD2AEAF-4E68-4B04-90EF-2452B1B484E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6AD2AEAF-4E68-4B04-90EF-2452B1B484E0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7A7084E0-4A5B-40C1-A487-EDE85C8287FA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7A7084E0-4A5B-40C1-A487-EDE85C8287FA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7A7084E0-4A5B-40C1-A487-EDE85C8287FA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7A7084E0-4A5B-40C1-A487-EDE85C8287FA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D1F64E55-826C-4EAE-AD9F-B8518C8DC325}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D1F64E55-826C-4EAE-AD9F-B8518C8DC325}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D1F64E55-826C-4EAE-AD9F-B8518C8DC325}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D1F64E55-826C-4EAE-AD9F-B8518C8DC325}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7CDBAE32-7FF4-4772-B51C-26B73646AC94}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7CDBAE32-7FF4-4772-B51C-26B73646AC94}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7CDBAE32-7FF4-4772-B51C-26B73646AC94}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7CDBAE32-7FF4-4772-B51C-26B73646AC94}.Release|Any CPU.Build.0 = Release|Any CPU
+		{19A1DF30-ADD5-4A31-B7FE-A3B78B6D5038}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{19A1DF30-ADD5-4A31-B7FE-A3B78B6D5038}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{19A1DF30-ADD5-4A31-B7FE-A3B78B6D5038}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{19A1DF30-ADD5-4A31-B7FE-A3B78B6D5038}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
