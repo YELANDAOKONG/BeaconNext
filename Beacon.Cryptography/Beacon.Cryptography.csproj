@@ -11,9 +11,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="Algorithms\" />
-      <Folder Include="Core\" />
-      <Folder Include="Primitives\" />
+        <InternalsVisibleTo Include="Beacon.Cryptography.Tests" />
     </ItemGroup>
 
 </Project>

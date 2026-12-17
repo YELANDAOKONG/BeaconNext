@@ -12,6 +12,7 @@
 - [Registration and authentication](#registration-and-authentication)
   - [Registration and email](#registration-and-email)
   - [Authentication and security settings](#authentication-and-security-settings)
+  - [Password policy and management](#password-policy-and-management)
   - [Password reset and account recovery](#password-reset-and-account-recovery)
   - [Sessions and tokens](#sessions-and-tokens)
 - [Instance operations](#instance-operations)
@@ -35,19 +36,38 @@ ID, and the editable display name. The [identity model](ARCHITECTURE.md#user-ide
 defines user ID characters, stored casing, and case-insensitive lookup and
 uniqueness.
 
-A user ID contains at most 20 characters. Built-in reserved IDs, such as
-`admin`, are unavailable, and administrators can add reserved IDs. Users can
-keep changing their user ID over the life of the account, subject to a limit
-of three changes per user in a rolling one-hour window.
+A user ID contains 3 to 20 characters, excluding the leading @. Numeric IDs
+and leading, trailing, or consecutive underscores are allowed. An ID cannot
+consist entirely of underscores. Built-in reserved IDs such as `admin` are
+unavailable. Administrators can reserve additional IDs. Existing holders may
+keep a newly reserved ID but cannot reclaim it after giving it up.
 
-When a user changes their ID, Beacon reserves the old ID for a configurable
-period of seven days by default. During that period, the ID is unavailable to
-every user and references to it can redirect to the same account. The old ID
-becomes available for reuse once the reservation expires.
+Users can change their ID three times in a rolling one-hour window. A change
+in casing alone counts toward this limit without reserving the old spelling.
+To change their own ID, users confirm only their current password, even with
+advanced security protection enabled. No TOTP or email code is required.
+Beacon sends a system notification after a successful change.
 
-An email address can belong to only one account per instance. Beacon stores
-email addresses with their original casing and compares them case-insensitively
-for uniqueness. An existing account retains its email address and user ID during
+After any other ID change, Beacon holds the old ID for a configurable period
+of seven days by default. Only the previous holder may reclaim it during that
+period. Reclaiming counts as a change. After the hold expires, anyone can
+claim the ID subject to the usual reservation rules. During the hold, the
+user can opt into redirecting public lookups of the old ID to their account.
+By default, these lookups return the same result as an unknown ID.
+
+Administrators can change a subordinate account's ID under the
+[role hierarchy](#roles-and-administration). They must provide a reason and
+choose a valid, available ID. Beacon records the action and reason in the
+administrative audit, notifies the user, and leaves redirection off by default.
+The change does not count toward the user's limit. Users can view their own
+ID history. Authorized administrators can review changes through audit records.
+ID history is never public.
+
+Every account requires an email address, even when email delivery is disabled.
+Each address can belong to only one account per instance. Beacon trims leading
+and trailing whitespace, preserves casing, and compares addresses without
+regard to case. It applies no provider-specific rules for dots or plus tags.
+An existing account retains its email address and user ID during
 account restrictions. The [deletion rules](#account-deletion) govern reuse after
 deletion.
 
@@ -150,13 +170,75 @@ generates a random initial password for each administrator-created account. The
 administrator arranges private delivery of that password outside Beacon. The
 initial password has no expiration. The user must change it on first sign-in.
 
+#### Self-registration
+
+1. Beacon checks the registration mode and validates the invitation if required.
+2. The applicant supplies a user ID, email address, and password. Profile
+   setup is separate and takes place after registration.
+3. Beacon checks format, uniqueness, and email domain restrictions.
+4. The applicant completes the bot challenge if configured.
+5. The applicant verifies the email address if email delivery is enabled.
+6. The applicant answers the registration question if enabled.
+7. On submission, Beacon rechecks uniqueness, reserves the user ID and email
+   address, consumes one use of any invitation used, and assigns the application
+   its own GUID. Every submitted application requires manual review.
+
+An unfinished registration reserves neither identifier and consumes no
+invitation uses. It expires after 30 minutes by default. The instance can
+configure this limit. Applicants must restart after expiry.
+
 #### Invitations
 
-The instance configures who can issue invitations and can set separate rules
-for the kinds of invitations administrators and regular users can issue. The
-permitted number of uses, expiration, revocation, and email binding can each
-be configured independently. Submitting a registration application consumes
-one use of the invitation.
+Beacon generates random codes of 20 uppercase ASCII letters or digits,
+displayed in five groups of four, such as `7K9M-P4WX-8Q2R-6NTB-3H5C`.
+Input ignores case and separator hyphens. Beacon also accepts invitation links.
+
+Instance administrators can configure each setting independently for each
+issuer group. The defaults are:
+
+| Setting | Administrators | Regular users |
+| --- | --- | --- |
+| May issue invitations | Yes | No |
+| Default uses | 1 | 1 |
+| Default lifetime | 7 days | 7 days |
+| May issue invitations without expiry | Yes | No |
+| May allow unlimited uses | Yes | No |
+| May bind an invitation to an email address | Yes | Yes |
+| May revoke their own invitations | Yes | Yes |
+
+Suspension and deletion cooling-off pause the issuer's outstanding invitations.
+A ban, deletion, or memorialization permanently revokes them. These changes
+do not affect submitted applications. Rejection, withdrawal, closure, and
+expiry never restore a consumed use.
+
+Issuers can see uses consumed, uses remaining, expiration, and the user IDs
+of successful registrations. This view excludes applicant email addresses,
+answers, rejection reasons, and other review details.
+
+#### Email domain restrictions
+
+Both `Root` and `Admin` can independently enable or disable the email domain
+allowlist and blocklist. Both lists are disabled by default. Administrators
+can add, edit, and remove entries and attach optional notes. Beacon records
+all list edits and setting changes in the administrative audit.
+
+Entries match the domain after the @ sign, ignoring case. Each entry supports
+one of three match types: exact domain, wildcard, or regular expression.
+An exact entry such as `example.com` matches only that domain.
+The wildcard `*.example.com` matches all its subdomains but excludes
+`example.com` itself.
+
+An enabled allowlist requires at least one matching entry. Administrators
+may enable an empty allowlist or remove its last entry while it is enabled.
+An enabled empty allowlist rejects all new email addresses. A match on an
+enabled blocklist always rejects the domain, even if the allowlist matches.
+Disabled lists have no effect.
+
+These rules apply to public and invitation registration, administrator-created
+accounts, and new addresses submitted for email changes, even when email
+delivery is disabled. Registration applications retain the decision made at
+submission throughout review. Later list changes do not restrict existing
+addresses, sign-in, verification, password reset, or account recovery.
 
 #### Email verification and changes
 
@@ -189,18 +271,36 @@ affected flows stop until the challenge can be completed.
 
 #### Registration review
 
-After completing the required verification steps, including email verification
-when email delivery is enabled, applicants answer a question if registration
-questions are enabled. Every self-registration application then waits for manual
-review. An administrator decides whether to approve the application.
+Only approval creates an account and assigns a new user GUID distinct from
+the application GUID. Pending and rejected applications reserve both the email
+address and user ID. A rejected applicant cannot reapply while the rejection
+stands. Closing, withdrawing, or expiring an application releases both
+identifiers immediately and permits reapplication regardless of record retention.
 
-Pending and rejected applications reserve their email address and user ID. An
-administrator can close an application, correct its outcome, or release its
-reserved email address and user ID. Rejected applicants cannot reapply for now.
-If email delivery is enabled, Beacon sends the applicant the review outcome by
-email. Applicants can also check the outcome by attempting to sign in. Beacon
-reports pending review or rejection, and approved applicants proceed through
-normal sign-in.
+Applicants cannot edit a pending application. They can withdraw it by
+confirming the user ID and password supplied during registration, then submit
+a new application if needed.
+
+| Status | Available actions | Default record retention |
+| --- | --- | --- |
+| Pending | Administrators can approve, reject, or close. Applicants can withdraw. | While pending |
+| Rejected | Administrators can approve, return to pending review, or close. | While rejected |
+| Approved | Manage the resulting account through account administration. Approval cannot be reversed. | 90 days |
+| Withdrawn | Final | 30 days |
+| Closed | Final | 30 days |
+| Expired | Final | 30 days |
+
+Pending applications never expire by default. Administrators can configure
+a review deadline after which Beacon automatically closes a pending application
+with status `Expired`. The instance can configure retention periods for final
+records. Cleaning up application records leaves administrative audit records
+on their separate retention schedule.
+
+Administrators may provide an applicant-visible rejection reason and a
+separate optional note visible only to administrators. If email delivery is
+enabled, Beacon emails the review outcome. Applicants can also check the
+outcome by attempting to sign in. Beacon reports pending review or rejection,
+and approved applicants proceed through normal sign-in.
 
 Administrators can enable or disable registration questions. They can configure
 a single question or a pool of questions. Applicants receive either a fixed
@@ -230,6 +330,123 @@ remain enabled and passkey sign-in also requires TOTP.
 | Remove a passkey | Password or TOTP. |
 | Generate a new set of recovery codes from account settings | Passkey, TOTP, or password. |
 | Disable advanced security protection | Password and either TOTP or a passkey. If email delivery is enabled, also verify the current email address. Ordinary 2FA stays enabled after this action. |
+
+#### Passkeys
+
+An account can register up to 10 passkeys by default. Instance administrators
+can change the limit. Beacon supports device-bound and synced passkeys and
+hardware security keys. Users can select an account on their device without
+entering an identifier. The usual advanced security requirements still apply.
+
+Adding a passkey requires the current password and, when 2FA is enabled,
+TOTP. Passkeys do not expire automatically. Users can remove their last
+passkey under the same verification rule as any other passkey.
+
+#### TOTP credentials
+
+Each account can bind up to five independent TOTP secrets by default.
+Instance administrators can change the limit. Each credential uses SHA-1,
+six digits, and a 30-second time step. Beacon accepts the current step and
+one step on either side. Once a code succeeds, the same credential and time
+step cannot be used again. These parameters are fixed. Users can enter a
+code from any eligible credential without selecting it first.
+
+Binding the first credential requires the current password. Adding another
+requires both the current password and a code from an existing credential.
+During enrollment, Beacon displays a QR code and a manual setup key. A code
+from the new credential must succeed before binding. Beacon never displays
+the secret again after binding. Binding the first credential enables ordinary
+2FA and generates and displays recovery codes if the account has none.
+
+Disabling ordinary 2FA stops the TOTP prompt at sign-in and preserves all
+bound credentials and recovery codes. Users can re-enable 2FA without
+enrolling again. Bound credentials remain available for security actions
+that accept or require TOTP.
+
+Removing a credential while others remain requires the current password
+and a code from a different bound credential. Removing the last credential
+requires the current password and turns off ordinary 2FA if enabled.
+Advanced security protection prohibits removing the last credential.
+Users replace credentials by adding and removing them. At the limit, they
+must remove one before adding another. Users who lose access to all their
+TOTP credentials can use account recovery.
+
+#### Credential management and sessions
+
+Users can view each passkey or TOTP credential's custom name, creation time,
+and last use. For passkeys, Beacon also shows backup eligibility and backup
+status when reported by the authenticator. Renaming either type requires
+no reauthentication and leaves sessions unchanged.
+
+Removing a passkey, adding or removing a TOTP credential, or enabling or
+disabling ordinary 2FA immediately revokes all other sessions and their tokens.
+Beacon keeps the current session and replaces its tokens. Adding a passkey
+leaves other sessions active.
+
+Except for renames, Beacon records these credential and 2FA changes in the
+personal audit and sends a system notification and, when email delivery is
+enabled, an email.
+
+### Password policy and management
+
+The same password policy applies to every role and authentication mode.
+Instance administrators can configure the following settings.
+
+| Setting | Default | Allowed values |
+| --- | --- | --- |
+| Minimum password length | 8 | 8 to 64 |
+| Maximum password length | 128 | Fixed |
+| Weak password checks | Enabled | Enabled or disabled |
+| Custom blocked passwords | Empty | Editable list |
+| Generated password length | 24 | 24 to 64, at least the configured minimum |
+
+Beacon normalizes passwords to Unicode NFC and counts Unicode code points.
+Passwords are case-sensitive and preserve leading and trailing spaces.
+Unicode characters are allowed except control characters and line breaks.
+
+When weak password checks are enabled, Beacon rejects common passwords on
+its built-in list, entries on the instance list, and passwords equal to the
+user ID or email address. These checks require no external service by default.
+A new password must always differ from the current password. Beacon keeps
+no password history for comparison. Policy changes apply the next time a
+password is set or changed.
+
+Passwords do not expire. Mandatory character combinations and periodic
+forced password changes are deferred. While advanced security protection
+is active, Beacon reminds users to change their password every 30 days by
+default. Instance administrators can change the reminder interval.
+Ignoring a reminder never restricts access or triggers a mandatory change.
+
+#### Changing a password
+
+Users changing their password in settings must confirm their current
+password. Both ordinary 2FA and advanced security protection also require
+TOTP. Users who forgot their password can use
+[password reset or account recovery](#password-reset-and-account-recovery).
+
+After a change in settings, Beacon replaces the current session's tokens
+and immediately revokes all other sessions and their tokens. Passkeys, TOTP,
+recovery codes, and advanced security protection remain unchanged. Beacon
+sends a system notification and, when email delivery is enabled, an email.
+Both include the time and device information and omit all password values.
+
+#### Administrative password management
+
+Under the [role hierarchy](#roles-and-administration), administrators can
+require a password change while leaving the current password valid or reset
+it to a temporary password. Both actions immediately revoke all sessions
+and tokens and preserve the account's other credentials and security settings.
+An administrative reset requires a reason and an administrative audit record.
+
+Beacon generates initial and temporary passwords randomly from uppercase
+and lowercase ASCII letters and digits, excluding ambiguous characters
+such as `0`, `O`, `1`, `l`, and `I`. Administrators cannot choose the
+replacement password. Beacon displays the temporary password only once to
+the administrator, who arranges private delivery outside Beacon.
+
+Initial passwords, administrative resets, and explicit change requirements
+all require a password change after authentication and before further access.
+Signing in with a passkey does not bypass this step.
 
 ### Password reset and account recovery
 

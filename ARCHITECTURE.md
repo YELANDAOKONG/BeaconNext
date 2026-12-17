@@ -102,3 +102,40 @@ when memorial status begins. Account content is retained.
 Application use cases authorize account operations and coordinate effects such
 as session revocation, identifier reservations, and auditing. Persistence must
 reject concurrent updates based on a stale lifecycle state.
+
+## Cryptography
+
+`Beacon.Cryptography` owns the following Beacon-specific compositions over
+BouncyCastle. The `Algorithms` namespace owns composition and framing.
+The `Keys` namespace owns P-256, P-384 and P-521 key generation and point
+encoding. Signing and key exchange both use P-384. All sizes below are bytes. Integers are unsigned, fixed-width
+and big-endian. P-384 points use uncompressed SEC 1 encoding (97 bytes).
+SHA-512 is used for configurable message hashes and HKDF. Standard internal
+functions of ML-DSA, ML-KEM and both AEAD modes remain unchanged.
+
+- `LayeredEncryption` takes 64 random or derived bytes. The first 32 key
+  AES-256-GCM and the last 32 key Twofish-256-EAX. The outer plaintext is
+  the random EAX nonce (16), EAX ciphertext and EAX tag (16). The wire
+  format is the random GCM nonce (12), GCM ciphertext and GCM tag (16).
+  Both layers authenticate the same caller-supplied associated data.
+  Rotate keys well before 2^32 encryptions per key across all senders.
+- Each `HybridSignature` instance generates an in-memory signing key set.
+  The public key concatenates P-384, the RSA-3072 modulus (384, fixed
+  exponent 65537) and the ML-DSA-65 public key (1952). All three signatures
+  cover the same message and must verify. Order is deterministic ECDSA
+  with SHA-512 (96, P1363), RSA-PSS with SHA-512, MGF1-SHA-512 and 64-byte
+  salt (384), then HashML-DSA-65 with SHA-512 and empty context (3309).
+  Authenticate the complete public key as a unit.
+- A fresh `HybridExchange` recipient publishes P-384, RFC 7919
+  ffdhe3072 (384) and ML-KEM-768 (1184) public keys in that order.
+  Encapsulation returns the sender's fresh P-384 and ffdhe3072 public
+  keys followed by the ML-KEM ciphertext (1088). The first correctly
+  sized decapsulation attempt consumes the recipient, even on failure.
+  HKDF-SHA-512 with absent salt takes the ECDH x coordinate (48), DH
+  secret (384) and ML-KEM secret (32) concatenated in order. Its info
+  concatenates ASCII `Beacon/P384/FFDHE3072/MLKEM768/SHA512`, the complete
+  recipient public key and the complete encapsulation. Output is 64 bytes.
+  Callers must authenticate the exchange transcript and peer identities,
+  confirm key agreement before relying on it, and clear shared key buffers
+  after use. Modified ML-KEM ciphertext can yield a different shared key
+  without an exception. Discard the instance after use.

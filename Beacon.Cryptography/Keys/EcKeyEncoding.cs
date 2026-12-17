@@ -32,11 +32,14 @@ internal static class EcKeyEncoding
         y.CopyTo(destination.Slice(1 + fieldSize, fieldSize));
     }
 
+    internal static bool IsUncompressedPoint(ReadOnlySpan<byte> source, int fieldSize) =>
+        source.Length == 1 + 2 * fieldSize && source[0] == UncompressedPoint;
+
     // Parses the SEC 1 representation. The cryptographic provider validates the point on import.
     public static ECParameters Decode(
         ReadOnlySpan<byte> source, ECCurve curve, int fieldSize, byte maxFirstCoordinateByte = byte.MaxValue)
     {
-        if (source.Length != 1 + 2 * fieldSize || source[0] != UncompressedPoint)
+        if (!IsUncompressedPoint(source, fieldSize))
         {
             throw new CryptographicException("Invalid uncompressed EC point encoding.");
         }
