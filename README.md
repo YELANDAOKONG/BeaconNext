@@ -7,6 +7,16 @@ system.
 Beacon is in early development. This repository contains the .NET backend
 scaffold and the current product and architecture designs.
 
+> [!IMPORTANT]
+> **Project Status & Maintenance**
+>
+> Beacon is currently maintained by a **single developer**, so progress is slow.
+> **The maintainer also juggles other projects, leaving limited time and
+> resources for active development.** The business design documentation is
+> still a work in progress.
+>
+> Contributions of all kinds are warmly welcome!
+
 ## Local development
 
 Install a .NET 11 SDK compatible with [global.json](global.json). From the
