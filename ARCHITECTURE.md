@@ -103,7 +103,7 @@ Role retention during cooling-off or memorialization grants no access.
 
 - **GUID.** The globally unique, read-only identifier for a user within Beacon.
 - **User ID.** The `example` part of `@example`. A user can change their user
-  ID. It may contain only ASCII letters (`a-z`, `A-Z`), digits (`0-9`), and
+  ID. It contains 3 to 20 characters drawn from ASCII letters (`a-z`, `A-Z`), digits (`0-9`), and
   underscores (`_`), and must contain at least one letter or digit. Store the
   user ID with its original casing. Lookups and uniqueness checks are
   case-insensitive, so `@Example` and `@example` resolve to the same user GUID.
@@ -122,9 +122,20 @@ IDs, and reuse.
 `AccountLifecycle` owns the transitions between active, deletion cooling-off,
 suspended, banned, memorialized, and deleted states. An active account enters
 the cooling-off period with a deletion request that has its own ID and deadline.
-Cancellation and completion match the pending request by ID. Maintenance pauses the remaining time on pending requests.
+Cancellation and completion match the pending request by ID. Maintenance
+pauses the remaining time on pending requests.
 Completion and reminder checks use the adjusted deadline after resumption.
 A sanction before expiry clears the request in the same transition.
+
+The domain groups identity values in `Accounts/Identifiers` and lifecycle
+rules in `Accounts/Lifecycle`. The caller supplies the time of evaluation.
+`State` represents the last applied transition. `Allows` checks only lifecycle
+eligibility, accounting for elapsed sanctions and denying access at the
+deletion deadline even before cleanup runs. Before applying a command, the
+application processes any due sanction expiry with `ExpireSanction` using the
+same instant. It completes due deletions against their original request IDs.
+The application checks maintenance, roles, authentication and operation
+rules separately. Role changes are independent of lifecycle transitions.
 
 An active account can enter [memorial status](BUSINESS.md#memorial-accounts).
 The lifecycle stores the interaction setting and blocks sign-in. Revoking

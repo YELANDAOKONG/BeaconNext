@@ -2,15 +2,16 @@ namespace Beacon.Domain.Accounts.Identifiers;
 
 public sealed record UserIdentifier
 {
+    private const int MinimumLength = 3;
     private const int MaximumLength = 20;
 
     public UserIdentifier(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        if (value.Length is 0 or > MaximumLength)
+        if (value.Length is < MinimumLength or > MaximumLength)
         {
-            throw new ArgumentException($"User ID must contain 1 to {MaximumLength} characters.", nameof(value));
+            throw new ArgumentException($"User ID must contain {MinimumLength} to {MaximumLength} characters.", nameof(value));
         }
 
         var hasLetterOrDigit = false;
