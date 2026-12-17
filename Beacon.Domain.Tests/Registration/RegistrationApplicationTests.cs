@@ -115,4 +115,72 @@ public sealed class RegistrationApplicationTests
         Assert.False(application.Withdraw(finalizedAt));
         Assert.False(application.Expire(finalizedAt));
     }
+
+    [Fact]
+    public void BeforeSubmission_NoReservationOrReviewIsPossible()
+    {
+        var before = Now.AddTicks(-1);
+        var application = Submit();
+        Assert.False(application.ReservesIdentifiers(before));
+        Assert.False(application.Approve(Account, before));
+        Assert.False(application.Close(before));
+        Assert.False(application.Reject(before));
+        Assert.False(application.Withdraw(before));
+        Assert.Null(application.FinalizedAt);
+        Assert.True(application.Reject(Now));
+        Assert.False(application.ReturnToReview(before));
+        Assert.False(application.Approve(Account, before));
+        Assert.False(application.Close(before));
+        Assert.Equal(RegistrationStatus.Rejected, application.Status);
+    }
+
+    [Fact]
+    public void Restore_Approved_PreservesDecisionAndCleanupDeadline()
+    {
+        var source = Submit();
+        var approvedAt = Now.AddDays(3);
+        var restored = RegistrationApplication.Restore(source.Id, source.UserId, source.Email, Now,
+            RegistrationStatus.Approved, approvedAt, approvedAccount: Account,
+            rejectionReason: "Incomplete", administrativeNote: "Reviewed again");
+        Assert.Equal(Account, restored.ApprovedAccount);
+        Assert.Equal("Incomplete", restored.RejectionReason);
+        Assert.Equal("Reviewed again", restored.AdministrativeNote);
+        AssertFinal(restored, approvedAt);
+    }
+
+    [Fact]
+    public void Restore_ReviewCannotMoveBackInTime()
+    {
+        var source = Submit();
+        var rejected = Now.AddHours(1);
+        var restored = RegistrationApplication.Restore(source.Id, source.UserId, source.Email, Now,
+            RegistrationStatus.Rejected, rejected);
+        Assert.False(restored.ReturnToReview(Now));
+        Assert.False(restored.Approve(Account, Now));
+        Assert.False(restored.Close(Now));
+        var reopened = rejected.AddHours(1);
+        Assert.True(restored.ReturnToReview(reopened));
+        Assert.False(restored.Withdraw(rejected));
+        Assert.False(restored.Reject(rejected));
+        Assert.True(restored.Approve(Account, reopened));
+        AssertFinal(restored, reopened);
+    }
+
+    [Fact]
+    public void Restore_RejectsImpossibleRegistrationSnapshots()
+    {
+        var source = Submit();
+        RegistrationApplication Restore(RegistrationStatus status, DateTimeOffset since,
+            AccountIdentifier? account = null, DateTimeOffset? deadline = null) =>
+            RegistrationApplication.Restore(source.Id, source.UserId, source.Email, Now,
+                status, since, reviewDeadline: deadline, approvedAccount: account);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Restore(RegistrationStatus.Closed, Now.AddTicks(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Restore(RegistrationStatus.Pending, Now, deadline: Now));
+        Assert.Throws<ArgumentException>(() => Restore(RegistrationStatus.Approved, Now));
+        Assert.Throws<ArgumentException>(() => Restore(RegistrationStatus.Approved, Now, new AccountIdentifier(source.Id)));
+        Assert.Throws<ArgumentException>(() => Restore(RegistrationStatus.Pending, Now, Account));
+        Assert.Throws<ArgumentException>(() => Restore(RegistrationStatus.Closed, Now, deadline: Now.AddHours(1)));
+        Assert.Throws<ArgumentException>(() => Restore((RegistrationStatus)999, Now));
+    }
 }

@@ -111,3 +111,24 @@ when memorial status begins. Account content is retained.
 Application use cases authorize account operations and coordinate effects such
 as session revocation, identifier reservations, and auditing. Persistence must
 reject concurrent updates based on a stale lifecycle state.
+
+## Restoring persisted state
+
+Persistence maps stored fields to domain values and calls the model's
+`Restore` method. Restoration validates the field combination without
+running commands, advancing deadlines or emitting effects. Reject invalid
+snapshots at the storage boundary. Process due transitions separately.
+
+- For `RegistrationApplication.Restore`, persist the original submission
+  time and `StatusSince`, the instant the current status began. Initially
+  both equal the submission time. Review commands cannot precede the
+  current status. For final statuses, `StatusSince` is also `FinalizedAt`.
+  For expiry, store the effective review deadline. Only pending applications
+  can carry a deadline and only approved applications carry an account ID.
+  Approval or closure after rejection can retain the rejection details.
+- For `AccountLifecycle.Restore`, supply a `DeletionRequest` only during
+  cooling-off. Store its ID, original `CreatedAt`, adjusted `Deadline`,
+  optional `LastResumedAt` and optional `PausedAt`. A pause or cancellation
+  requires a running interval starting at creation or the latest resumption
+  and ending just before the deadline. Only sanctions can carry an end
+  time. Only memorialized accounts carry a required interaction preference.

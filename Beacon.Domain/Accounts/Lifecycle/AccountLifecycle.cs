@@ -7,6 +7,35 @@ public sealed class AccountLifecycle
     public DateTimeOffset? SanctionEndsAt { get; private set; }
     public bool? MemorialInteractionsAllowed { get; private set; }
 
+    public static AccountLifecycle Restore(AccountState state, DeletionRequest? pendingDeletion = null,
+        DateTimeOffset? sanctionEndsAt = null, bool? memorialInteractionsAllowed = null)
+    {
+        var valid = state switch
+        {
+            AccountState.Active or AccountState.Deleted =>
+                pendingDeletion is null && sanctionEndsAt is null && memorialInteractionsAllowed is null,
+            AccountState.CoolingOff =>
+                pendingDeletion is not null && sanctionEndsAt is null && memorialInteractionsAllowed is null,
+            AccountState.Suspended or AccountState.Banned =>
+                pendingDeletion is null && memorialInteractionsAllowed is null,
+            AccountState.Memorialized =>
+                pendingDeletion is null && sanctionEndsAt is null && memorialInteractionsAllowed.HasValue,
+            _ => false
+        };
+        if (!valid)
+        {
+            throw new ArgumentException("The lifecycle fields do not match the account state.", nameof(state));
+        }
+
+        return new AccountLifecycle
+        {
+            State = state,
+            PendingDeletion = pendingDeletion,
+            SanctionEndsAt = sanctionEndsAt,
+            MemorialInteractionsAllowed = memorialInteractionsAllowed
+        };
+    }
+
     // State eligibility is only the first check. It never grants a role or bypasses authentication.
     public bool Allows(AccountOperation operation, DateTimeOffset now)
     {
@@ -27,7 +56,7 @@ public sealed class AccountLifecycle
             AccountOperation.ChangeUserId or AccountOperation.WriteCommunity or
             AccountOperation.RequestDeletion or AccountOperation.Administer =>
                 state == AccountState.Active,
-            AccountOperation.CancelDeletion => PendingDeletion is { PausedAt: null },
+            AccountOperation.CancelDeletion => PendingDeletion?.IsRunning(now) == true,
             _ => false
         };
     }
@@ -40,7 +69,7 @@ public sealed class AccountLifecycle
             throw new ArgumentOutOfRangeException(nameof(coolingOff));
         }
 
-        PendingDeletion = new DeletionRequest(requestId, now + coolingOff);
+        PendingDeletion = new DeletionRequest(requestId, now, now + coolingOff);
         State = AccountState.CoolingOff;
     }
 
@@ -57,7 +86,7 @@ public sealed class AccountLifecycle
     public void CancelDeletion(Guid requestId, DateTimeOffset now)
     {
         var request = RequireRequest(requestId);
-        if (request.IsDue(now) || request.PausedAt.HasValue)
+        if (!request.IsRunning(now))
         {
             throw new InvalidOperationException("Cancellation requires a running cooling-off period.");
         }
@@ -140,6 +169,11 @@ public sealed class AccountLifecycle
         if (State is not (AccountState.Active or AccountState.CoolingOff) && !replacesSuspension)
         {
             throw new InvalidOperationException("The account cannot enter this sanction state.");
+        }
+
+        if (PendingDeletion is { } request && now < (request.PausedAt ?? request.LastResumedAt ?? request.CreatedAt))
+        {
+            throw new InvalidOperationException("A sanction cannot precede the current deletion state.");
         }
 
         if (PendingDeletion?.IsDue(now) == true)

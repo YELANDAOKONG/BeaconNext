@@ -22,6 +22,7 @@ public sealed class RegistrationApplication
         UserId = userId;
         Email = email;
         SubmittedAt = submittedAt;
+        StatusSince = submittedAt;
         ReviewDeadline = reviewDeadline;
     }
 
@@ -32,13 +33,53 @@ public sealed class RegistrationApplication
     public DateTimeOffset? ReviewDeadline { get; private set; }
     public RegistrationStatus Status { get; private set; } = RegistrationStatus.Pending;
     public AccountIdentifier? ApprovedAccount { get; private set; }
-    public DateTimeOffset? FinalizedAt { get; private set; }
+    public DateTimeOffset StatusSince { get; private set; }
+    public DateTimeOffset? FinalizedAt =>
+        Status is RegistrationStatus.Pending or RegistrationStatus.Rejected ? null : StatusSince;
     public string? RejectionReason { get; private set; }
     public string? AdministrativeNote { get; private set; }
 
+    public static RegistrationApplication Restore(
+        Guid id, UserIdentifier userId, EmailAddress email, DateTimeOffset submittedAt,
+        RegistrationStatus status, DateTimeOffset statusSince, DateTimeOffset? reviewDeadline = null,
+        AccountIdentifier? approvedAccount = null, string? rejectionReason = null, string? administrativeNote = null)
+    {
+        if (statusSince < submittedAt || (status == RegistrationStatus.Expired && statusSince == submittedAt))
+        {
+            throw new ArgumentOutOfRangeException(nameof(statusSince));
+        }
+
+        ValidateDeadline(statusSince, reviewDeadline);
+        var hasNotes = rejectionReason is not null || administrativeNote is not null;
+        var valid = status switch
+        {
+            RegistrationStatus.Pending => approvedAccount is null && !hasNotes,
+            RegistrationStatus.Rejected => approvedAccount is null && reviewDeadline is null,
+            RegistrationStatus.Approved => approvedAccount is not null && approvedAccount.Value != id
+                && reviewDeadline is null,
+            RegistrationStatus.Closed => approvedAccount is null && reviewDeadline is null,
+            RegistrationStatus.Withdrawn or RegistrationStatus.Expired =>
+                approvedAccount is null && reviewDeadline is null && !hasNotes,
+            _ => false
+        };
+        if (!valid)
+        {
+            throw new ArgumentException("The registration fields do not match the status.", nameof(status));
+        }
+
+        return new RegistrationApplication(id, userId, email, submittedAt, reviewDeadline)
+        {
+            Status = status,
+            StatusSince = statusSince,
+            ApprovedAccount = approvedAccount,
+            RejectionReason = rejectionReason,
+            AdministrativeNote = administrativeNote
+        };
+    }
+
     public bool ReservesIdentifiers(DateTimeOffset now) =>
-        Status == RegistrationStatus.Rejected ||
-        (Status == RegistrationStatus.Pending && !IsDue(now));
+        now >= SubmittedAt && (Status == RegistrationStatus.Rejected ||
+            (Status == RegistrationStatus.Pending && !IsDue(now)));
 
     public DateTimeOffset? CleanupDeadline(TimeSpan? retention = null)
     {
@@ -70,7 +111,7 @@ public sealed class RegistrationApplication
             throw new ArgumentException("The account requires a separate ID.", nameof(account));
         }
 
-        if (!ReservesIdentifiers(now))
+        if (now < StatusSince || !ReservesIdentifiers(now))
         {
             return false;
         }
@@ -82,11 +123,12 @@ public sealed class RegistrationApplication
 
     public bool Reject(DateTimeOffset now, string? reason = null, string? administrativeNote = null)
     {
-        if (Status != RegistrationStatus.Pending || IsDue(now))
+        if (Status != RegistrationStatus.Pending || now < StatusSince || IsDue(now))
         {
             return false;
         }
 
+        StatusSince = now;
         Status = RegistrationStatus.Rejected;
         ReviewDeadline = null;
         RejectionReason = reason;
@@ -96,12 +138,13 @@ public sealed class RegistrationApplication
 
     public bool ReturnToReview(DateTimeOffset now, DateTimeOffset? reviewDeadline = null)
     {
-        if (Status != RegistrationStatus.Rejected)
+        if (Status != RegistrationStatus.Rejected || now < StatusSince)
         {
             return false;
         }
 
         ValidateDeadline(now, reviewDeadline);
+        StatusSince = now;
         Status = RegistrationStatus.Pending;
         ReviewDeadline = reviewDeadline;
         RejectionReason = null;
@@ -111,7 +154,7 @@ public sealed class RegistrationApplication
 
     public bool Withdraw(DateTimeOffset now)
     {
-        if (Status != RegistrationStatus.Pending || IsDue(now))
+        if (Status != RegistrationStatus.Pending || now < StatusSince || IsDue(now))
         {
             return false;
         }
@@ -122,7 +165,7 @@ public sealed class RegistrationApplication
 
     public bool Close(DateTimeOffset now)
     {
-        if (!ReservesIdentifiers(now))
+        if (now < StatusSince || !ReservesIdentifiers(now))
         {
             return false;
         }
@@ -137,7 +180,7 @@ public sealed class RegistrationApplication
     private void Finish(RegistrationStatus status, DateTimeOffset now)
     {
         Status = status;
-        FinalizedAt = now;
+        StatusSince = now;
         ReviewDeadline = null;
     }
 

@@ -140,4 +140,69 @@ public sealed class AccountLifecycleTests
             Assert.False(_account.Allows(operation, Start));
         }
     }
+
+    [Fact]
+    public void BeforeRequest_MaintenanceCannotExtendCoolingOff()
+    {
+        _account.RequestDeletion(_requestId, Start, Week);
+        var before = Start.AddHours(-1);
+        Assert.Throws<InvalidOperationException>(() => _account.PauseDeletion(_requestId, before));
+        Assert.False(_account.Allows(AccountOperation.CancelDeletion, before));
+        Assert.Throws<InvalidOperationException>(() => _account.CancelDeletion(_requestId, before));
+        _account.PauseDeletion(_requestId, Start);
+        _account.ResumeDeletion(_requestId, Start.AddHours(1));
+        Assert.Equal(Start.AddHours(1) + Week, _account.PendingDeletion?.Deadline);
+    }
+
+    [Fact]
+    public void Restore_PausedRequest_PreservesRemainingTimeAcrossMaintenanceWindows()
+    {
+        var paused = Start.AddHours(1);
+        var resumed = Start.AddHours(3);
+        var request = new DeletionRequest(_requestId, Start, Start + Week, pausedAt: paused);
+        var restored = AccountLifecycle.Restore(AccountState.CoolingOff, pendingDeletion: request);
+        Assert.False(restored.Allows(AccountOperation.CancelDeletion, paused));
+        Assert.Throws<InvalidOperationException>(() => restored.Ban(Start));
+        restored.ResumeDeletion(_requestId, resumed);
+        var running = Assert.IsType<DeletionRequest>(restored.PendingDeletion);
+        Assert.Equal(Start, running.CreatedAt);
+        Assert.Equal(resumed, running.LastResumedAt);
+        Assert.Equal(Start.AddHours(2) + Week, running.Deadline);
+
+        var reloaded = AccountLifecycle.Restore(AccountState.CoolingOff,
+            new DeletionRequest(running.Id, running.CreatedAt, running.Deadline, running.PausedAt, running.LastResumedAt));
+        Assert.Throws<InvalidOperationException>(() => reloaded.PauseDeletion(_requestId, resumed.AddTicks(-1)));
+        reloaded.PauseDeletion(_requestId, resumed);
+        reloaded.ResumeDeletion(_requestId, resumed.AddHours(1));
+        reloaded.CompleteDeletion(_requestId, Start.AddHours(3) + Week);
+        Assert.Equal(AccountState.Deleted, reloaded.State);
+    }
+
+    [Fact]
+    public void Restore_PreservesSanctionAndMemorialSettingsWithoutApplyingTransitions()
+    {
+        var banned = AccountLifecycle.Restore(AccountState.Banned, sanctionEndsAt: Start);
+        Assert.Equal(AccountState.Banned, banned.State);
+        Assert.True(banned.ExpireSanction(Start));
+        var memorial = AccountLifecycle.Restore(AccountState.Memorialized, memorialInteractionsAllowed: false);
+        Assert.False(memorial.MemorialInteractionsAllowed);
+        memorial.RevokeMemorialStatus();
+        Assert.Equal(AccountState.Active, memorial.State);
+    }
+
+    [Fact]
+    public void Restore_RejectsInconsistentLifecycleFields()
+    {
+        Assert.Throws<ArgumentException>(() => AccountLifecycle.Restore(AccountState.CoolingOff));
+        Assert.Throws<ArgumentException>(() => AccountLifecycle.Restore(AccountState.Active, sanctionEndsAt: Start));
+        Assert.Throws<ArgumentException>(() => AccountLifecycle.Restore(AccountState.Memorialized));
+        Assert.Throws<ArgumentException>(() => AccountLifecycle.Restore((AccountState)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new DeletionRequest(_requestId, Start, Start));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new DeletionRequest(_requestId, Start, Start + Week, pausedAt: Start.AddTicks(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new DeletionRequest(_requestId, Start, Start + Week, pausedAt: Start + Week));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new DeletionRequest(_requestId, Start, Start + Week, pausedAt: Start, lastResumedAt: Start.AddHours(1)));
+    }
 }
