@@ -64,8 +64,13 @@ The repository contains the .NET 11 solution scaffold and package references. Th
 
 ## Configuration
 
-ASP.NET deployment configuration (`config.json` in this design) holds mail
-transport settings, including the SMTP host, port, authentication credentials,
+Email delivery enablement belongs to infrastructure. ASP.NET deployment
+configuration (`config.json`) is its sole source for single-node and cluster
+deployments. Operators must apply the same setting across the cluster.
+Neither the database nor a management command can override it. A transport
+failure does not change the configured setting.
+
+The same deployment configuration holds mail transport settings, including the SMTP host, port, authentication credentials,
 TLS mode (implicit TLS or STARTTLS), and other connection options. Deployment
 secrets must stay out of source control, logs, diagnostics, and API responses.
 
@@ -76,7 +81,7 @@ setting does not rewrite deployment configuration.
 Server operators also own database, cache, broker, storage, cryptographic
 key storage, network, trusted proxy, logging, telemetry, and bot challenge
 provider configuration. Deployment settings supply service connections and
-credentials. The database owns feature switches and per-flow policies.
+credentials. The database owns dynamic policies such as per-flow bot challenges.
 Changes to dynamic settings must propagate across cluster nodes at runtime.
 See [instance administration](BUSINESS.md#instance-administration) for
 permissions and service outage behavior.
@@ -90,7 +95,9 @@ Profile badges grant no authority. Role changes revoke both session types.
 
 Application use cases enforce the last active Root rule across all entry
 points, including the CLI. Persistence must prevent concurrent changes to
-different accounts from jointly removing the last eligible Root.
+different accounts from jointly removing the last eligible Root. The CLI can
+recover that Root's credentials under the mandatory TOTP enrollment rule.
+Role retention during cooling-off or memorialization grants no access.
 
 ## User identity
 
@@ -115,9 +122,9 @@ IDs, and reuse.
 `AccountLifecycle` owns the transitions between active, deletion cooling-off,
 suspended, banned, memorialized, and deleted states. An active account enters
 the cooling-off period with a deletion request that has its own ID and deadline.
-Cancellation and completion match the pending request by ID. The deadline ends
-the cooling-off period, and a sanction applied before that deadline clears the
-request as part of the same transition.
+Cancellation and completion match the pending request by ID. Maintenance pauses the remaining time on pending requests.
+Completion and reminder checks use the adjusted deadline after resumption.
+A sanction before expiry clears the request in the same transition.
 
 An active account can enter [memorial status](BUSINESS.md#memorial-accounts).
 The lifecycle stores the interaction setting and blocks sign-in. Revoking

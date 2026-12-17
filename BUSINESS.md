@@ -116,10 +116,18 @@ at least one active `Root` able to administer the instance. This includes
 demotion, deletion requests, immediate deletion, suspension, bans, and
 memorialization.
 
+Subject to that safeguard, an administrator may request deletion or enter
+memorial status without resigning. Neither transition removes the role.
+A memorial profile can retain the role badge to recognize past service.
+The account state blocks administrative actions even when the role remains.
+
 Both administrator roles require ordinary 2FA throughout their tenure.
 Advanced security protection is optional. Users must enable 2FA before
 promotion. Administrators created through the CLI must enroll TOTP at first
-sign-in before gaining access.
+sign-in before gaining access. After all TOTP credentials
+are cleared, an administrator may only authenticate and recover credentials
+until a new TOTP credential is verified. The CLI can perform emergency
+recovery for the last Root without removing that role.
 
 Administrators use normal self-service for their own accounts. Except for
 resignation, they cannot administer themselves. The application offers no
@@ -158,14 +166,18 @@ also perform every listed operation.
 | --- | --- | --- |
 | Registration | Review applications, manage questions and invitations | Registration mode and invitation issuance policy |
 | Identity | Reserved IDs and email domain lists | ID change limits, old ID holds and administrator badge visibility |
-| Email | View and preview templates | Enable delivery, edit or restore templates, send test emails, set verification code policy |
+| Email | View and preview templates | Edit or restore templates, send test emails, set verification code policy |
 | Security | No policy changes | Passwords, credential limits, recovery, reminder intervals, bot challenges per flow and sign-in protection |
 | Sessions and data | No policy changes | Token and session policies including administration, deletion cooling-off and data retention |
 | Operations | Send notifications, publish announcements, toggle maintenance, edit its announcement and search administrative audits | No additional operations |
 
 Only the CLI may clear audit logs manually. Editing templates or email
-policy never grants access to SMTP credentials. Enabling email delivery or
-a bot challenge requires the corresponding deployment settings. An outage
+policy never grants access to SMTP credentials. Only server operators can
+enable or disable email delivery by changing ASP.NET `config.json` for the
+single node or across the cluster. Neither Root nor the CLI has a runtime
+switch. Disabling delivery changes email-dependent verification requirements
+but leaves advanced security protection enabled. Enabling a bot challenge
+requires the corresponding deployment settings. An outage
 does not disable the feature or relax verification requirements. Report the
 failure and pause affected flows until the required step can succeed.
 
@@ -185,9 +197,10 @@ session. `Root` can configure all three intervals.
 ### Account state permissions
 
 These rules govern account owners, including those with administrative roles.
-Role permissions, verification requirements, and maintenance restrictions
-still apply. Deleted accounts have no access. An operation must remain
-permitted through completion, including a reset or recovery started earlier.
+Check account state first, then maintenance restrictions, role permissions,
+authentication and protection requirements, and finally operation-specific
+rules. Any denial blocks the operation. Repeat the checks at commit, including
+for password resets and recovery. Deleted accounts have no access.
 
 | Operation | Active | Suspended | Banned | Deletion cooling-off | Memorialized |
 | --- | --- | --- | --- | --- | --- |
@@ -227,6 +240,8 @@ A user can designate up to five trusted accounts by default. The instance
 can configure this limit. Each designation requires acceptance. Either party
 can end the relationship. Suspension of a trusted account pauses its authority.
 A ban, deletion, or memorialization of that account ends the relationship.
+Ending the relationship, loss of eligibility, or suspension automatically
+withdraws any pending request submitted under that relationship.
 
 The owner or an accepted trusted account with current authority can request
 memorialization. Only one request per target can be pending. The requester
@@ -796,6 +811,10 @@ Administrators can sign in through the dedicated administration entry during
 maintenance. They can toggle maintenance mode through the administration API or
 interface and edit the announcement through the administration interface.
 Normal authentication and audit rules apply to administrative operations.
+
+Maintenance pauses the remaining deletion cooling-off time. Resume it when
+maintenance ends and adjust the deletion reminder to the revised deadline.
+Cleanup deadlines for accounts already deleted do not move.
 
 Background tasks continue to run, including account data cleanup, sanction
 expiry, and notification delivery.
