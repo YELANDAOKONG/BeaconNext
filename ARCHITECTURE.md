@@ -33,6 +33,32 @@ database schema. Persistence implementations map between the two at the storage
 boundary. Application contracts use domain types or application-owned data
 types.
 
+## Domain outcomes and events
+
+Domain dependencies are evaluated by the maintenance cost they remove and
+the coupling they introduce. Small contract and value libraries are eligible
+when they preserve immutable public data and keep infrastructure concerns
+outside the domain. Package changes require explicit approval.
+
+Use feature-specific enums for classifications. Represent expected business
+rejections explicitly when an operation can fail. Invalid arguments and
+invariant violations can throw. Application handlers interpret outcomes
+before scheduling effects. Transport status codes and validation responses
+belong outside the domain.
+
+Domain events are immutable facts. They may implement notification contracts
+directly. Application owns MediatR dispatch and handlers for in-process
+requests and notifications. Do not register a second mediator.
+Changes that must succeed together, including the audit record and required
+session revocations, are part of the originating transaction.
+
+Application selects which facts need separate integration messages.
+Infrastructure uses MassTransit for asynchronous delivery. Persistence uses
+the MassTransit EF Core transactional bus outbox to save outgoing messages
+with the business changes. Consumers must tolerate redelivery. In-memory
+transport cannot guarantee completion across a process restart after handoff.
+Critical work must remain recoverable from durable state.
+
 ## Technology stack
 
 | Capability | Technology |
@@ -41,7 +67,8 @@ types.
 | Data access | Entity Framework Core 11 |
 | Database | SQLite or PostgreSQL |
 | Caching | FusionCache, with a Redis backplane to synchronize cache changes across cluster nodes |
-| Message bus | MassTransit |
+| In-process requests and notifications | MediatR |
+| Asynchronous messages | MassTransit with EF Core transactional outbox |
 | Cryptography | BouncyCastle |
 | Data protection | ASP.NET Core Data Protection |
 | Logging | Serilog |
@@ -113,6 +140,13 @@ Role retention during cooling-off or memorialization grants no access.
 In the domain, `AccountIdentifier` wraps a nonempty GUID. `UserIdentifier`
 retains the original spelling and uses ordinal case-insensitive equality and
 hashing.
+
+`Accounts/Identity/UserIdentifierPolicy` evaluates spelling changes and
+the rolling quota. Application supplies only the owner's self-service change
+times and selects the administrative path after authorization. An identical
+spelling is a no-op. The window excludes changes exactly one hour old.
+Only a change to a distinct ID needs an availability check and a hold on
+the previous ID. Persistence must enforce uniqueness at commit.
 
 See the [account rules](BUSINESS.md#accounts) for user ID changes, reserved
 IDs, and reuse.

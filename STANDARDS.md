@@ -2,6 +2,10 @@
 
 ## General rules
 
+- Clean Architecture must serve maintainability. Avoid adding layers, wrappers,
+  or custom implementations solely to preserve architectural purity. Weigh
+  each abstraction's benefits against the effort to understand, test, and
+  change the code.
 - Prefer a small explicit surface over convenience APIs with hidden behavior.
 - When a requirement, the user's intent, or the expected behavior is unclear,
   ask the user for clarification before proceeding on that point.
