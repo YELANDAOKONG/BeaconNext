@@ -109,7 +109,9 @@ reject concurrent updates based on a stale lifecycle state.
 BouncyCastle. The `Algorithms` namespace owns composition and framing.
 The `Keys` namespace owns P-256, P-384 and P-521 key generation and point
 encoding. `Keys.Signatures` owns the hybrid signature key generator and key
-parameters. Signing and key exchange both use P-384.
+parameters. `Keys.Exchanges` owns the exchange key generator and key
+parameters. Signing and key exchange both use P-384 with independent keys.
+Algorithm instances are stateful and must not be shared concurrently.
 
 All sizes below are bytes. Integers are unsigned, fixed-width
 and big-endian. P-384 points use uncompressed SEC 1 encoding (97 bytes).
@@ -121,6 +123,13 @@ functions of ML-DSA, ML-KEM and both AEAD modes remain unchanged.
   the random EAX nonce (16), EAX ciphertext and EAX tag (16). The wire
   format is the random GCM nonce (12), GCM ciphertext and GCM tag (16).
   Both layers authenticate the same caller-supplied associated data.
+  The static one-shot methods and the `IAeadCipher` interface share the
+  same format. Initialize with a 64-byte `KeyParameter`. Encryption
+  generates both nonces internally. Supply AAD separately for each
+  message. Updates buffer the whole message and return zero. Bound message
+  sizes before buffering. Only `DoFinal` releases output and it clears
+  buffered input and AAD after processing. `GetMac` returns the outer tag.
+  Dispose the cipher to clear its key copy.
   Rotate keys well before 2^32 encryptions per key across all senders.
 - `HybridSignatureKeyGenerator` implements BouncyCastle's
   `IAsymmetricCipherKeyPairGenerator`. Call `GenerateKeyPair()` explicitly.
@@ -130,7 +139,6 @@ functions of ML-DSA, ML-KEM and both AEAD modes remain unchanged.
   domain at construction. Call `Init(true, pair.Private)` to sign or
   `Init(false, pair.Public)` to verify. Use `Update` or `BlockUpdate` to
   stream the message. Finalization and reset restore the domain framing.
-  Instances are stateful and must not be shared concurrently.
   Use `HybridSignatureKeyParameters.ExportPublicKey()` and `FromPublicKey`
   for public key transport. Private keys remain in memory.
   The public key concatenates P-384, the RSA-3072 modulus (384, fixed
@@ -139,11 +147,18 @@ functions of ML-DSA, ML-KEM and both AEAD modes remain unchanged.
   with SHA-512 (96, P1363), RSA-PSS with SHA-512, MGF1-SHA-512 and 64-byte
   salt (384), then HashML-DSA-65 with SHA-512 and empty context (3309).
   Authenticate the complete public key as a unit.
-- A fresh `HybridExchange` recipient publishes P-384, RFC 7919
+- `HybridExchangeKeyGenerator` implements `IAsymmetricCipherKeyPairGenerator`.
+  Generate a fresh recipient pair explicitly with `GenerateKeyPair()`.
+  Use `HybridExchangeKeyParameters.ExportPublicKey()` and `FromPublicKey`
+  for transport. Construct `HybridExchange` with the optional domain.
+  Initialize through `IKemEncapsulator.Init(pair.Public)` on the sender
+  and `IKemDecapsulator.Init(pair.Private)` on the recipient. Supply
+  buffers of exactly `EncapsulationLength` and `SecretLength` bytes.
+  The recipient publishes P-384, RFC 7919
   ffdhe3072 (384) and ML-KEM-768 (1184) public keys in that order.
   Encapsulation returns the sender's fresh P-384 and ffdhe3072 public
   keys followed by the ML-KEM ciphertext (1088). Decapsulation consumes
-  the recipient once both packet and output lengths pass validation,
+  the private key across all instances and domains once both lengths pass validation,
   even if subsequent cryptographic processing fails.
   HKDF-SHA-512 with absent salt takes the ECDH x coordinate (48), DH
   secret (384) and ML-KEM secret (32) concatenated in order. Its info

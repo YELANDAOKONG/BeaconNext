@@ -14,7 +14,10 @@
   - [Authentication and security settings](#authentication-and-security-settings)
   - [Password policy and management](#password-policy-and-management)
   - [Password reset and account recovery](#password-reset-and-account-recovery)
+  - [Sign-in protection](#sign-in-protection)
   - [Sessions and tokens](#sessions-and-tokens)
+  - [Devices and login history](#devices-and-login-history)
+  - [Email preferences](#email-preferences)
 - [Instance operations](#instance-operations)
   - [System notifications and announcements](#system-notifications-and-announcements)
   - [Maintenance](#maintenance)
@@ -528,6 +531,45 @@ immediately revokes all sessions and tokens of the affected account, notifies
 the user, and creates an administrative audit record. Administrators cannot
 view existing passwords, TOTP secrets, or recovery codes.
 
+### Sign-in protection
+
+A sign-in attempt must complete all required steps within five minutes by
+default. The instance can configure this deadline. Expiry requires a fresh
+attempt.
+
+Failed attempts must never lock an entire account, revoke active sessions,
+or prevent the owner from authenticating from another source. Beacon tracks
+failures per account across sources to detect distributed attempts and
+applies separate IP request limits across accounts. Instance administrators
+configure IP limits and trusted reverse proxies.
+
+| Method | Default failure threshold | Default response |
+| --- | --- | --- |
+| Password | 10 in 15 minutes | 15-minute cooldown |
+| TOTP | 5 in 5 minutes | 5-minute cooldown |
+| Recovery code | 5 in 30 minutes | 30-minute cooldown |
+| Email verification code | 5 per issued code | Invalidate that code |
+
+Administrators can configure thresholds, windows, and cooldowns. Counters
+are independent by method. A cooldown applies only to the affected account,
+source, and method. Rejected retries cannot extend it. Successful verification
+clears the corresponding failure count. Account-wide thresholds trigger
+additional checks or bounded delays that later failures cannot restart. An IP
+limit must accommodate users on shared networks. No protection bypasses
+required factors, including TOTP for protected accounts.
+
+Unknown accounts and wrong passwords receive the same message, "Invalid
+username or password." Invalid TOTP entries receive "Invalid verification
+code." Throttled attempts receive "Too many attempts. Please try again
+later." Beacon discloses a ban or application status only after verifying
+the claimant's identity.
+
+A successful sign-in on a new device or reaching the password, TOTP, or
+recovery code failure threshold triggers an in-app alert and an email
+subject to [email preferences](#email-preferences). By default Beacon sends
+at most one alert per account and event type in 30 minutes. This limit
+does not suppress audit records.
+
 ### Sessions and tokens
 
 | Setting | Default |
@@ -540,6 +582,62 @@ successful refresh, extending the session with a new Refresh Token lifetime.
 The previous Refresh Token becomes invalid immediately. Completing account
 recovery or signing out of all devices immediately revokes all existing sessions
 and invalidates their Access and Refresh Tokens.
+
+Confirmed reuse of a rotated Refresh Token immediately revokes the affected
+session and all its tokens. Beacon alerts the owner and records the event in
+the personal audit. Other sessions remain active.
+
+#### Session limits and lifetime
+
+An account can have 20 active sessions by default. The instance can change
+or remove the limit. When a new sign-in would exceed the limit, Beacon
+revokes the least recently active session. Administrators can also set an
+absolute session lifetime measured from sign-in. It is disabled by default.
+Refreshing cannot extend an absolute deadline.
+
+With "Remember me" selected, browsers use the normal rolling lifetime.
+Native clients use it by default. Otherwise browsers use a session cookie
+and the server enforces a 24-hour maximum by default, even if the browser
+restores the cookie. The earliest applicable expiry takes precedence.
+
+#### Signing out
+
+Users can sign out of the current session without reauthentication.
+Revoking a specific other session, all other sessions, or every session
+requires a password or passkey plus TOTP if advanced security protection
+is enabled. All affected sessions and their tokens are revoked immediately.
+
+### Devices and login history
+
+Beacon recognizes a device using a random identifier in a separate persistent
+browser cookie or secure local storage on native clients. Clearing cookies
+or reinstalling a client makes it a new device. Beacon does not fingerprint
+browsers. Device recognition serves only identification and notification.
+It never authenticates a user. Skipping 2FA on trusted devices is deferred.
+
+Users can see each session's device name, operating system and version,
+browser or client and version, most recent IP address, initial sign-in time,
+last activity, and sign-in method (password or passkey). Beacon marks the
+current session. Users can rename devices privately without reauthentication.
+Third-party IP geolocation is deferred.
+
+Personal audit history includes successful and failed sign-ins associated
+with the account, sign-outs, and session revocations. Owners can review
+past sign-ins after sessions expire. The instance can configure retention,
+which defaults to 90 days. Account cleanup removes any remaining history.
+
+### Email preferences
+
+Users can independently enable or disable notification emails by event type,
+including new device sign-ins, each failure threshold, password changes,
+credential changes, and recovery code regeneration. Existing notification
+emails default to enabled. All notification email rules in this document
+respect these preferences and require instance email delivery to be enabled.
+In-app notifications and audit records are independent of email preferences.
+
+User-requested verification codes, password resets, and recovery emails remain
+available when notification emails are off. Registration review emails follow
+the registration rules before account preferences exist.
 
 ## Instance operations
 

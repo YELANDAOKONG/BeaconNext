@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 
 using Org.BouncyCastle.Crypto;
@@ -8,7 +9,7 @@ using Org.BouncyCastle.Security;
 
 namespace Beacon.Cryptography.Algorithms;
 
-public static class LayeredEncryption
+public sealed class LayeredEncryption : IAeadCipher, IDisposable
 {
     private const int KeySize = 32;
     private const int GcmNonceSize = 12;
@@ -16,6 +17,140 @@ public static class LayeredEncryption
     private const int TagSize = 16;
     public const int KeyLength = 2 * KeySize;
     public const int Overhead = GcmNonceSize + EaxNonceSize + 2 * TagSize;
+
+    private readonly ArrayBufferWriter<byte> _input = new();
+    private readonly ArrayBufferWriter<byte> _aad = new();
+    private byte[]? _key;
+    private byte[] _mac = [];
+    private bool _encrypt;
+    private bool _disposed;
+
+    public string AlgorithmName => "AES-256-GCM/Twofish-256-EAX";
+
+    public void Init(bool forEncryption, ICipherParameters parameters)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ClearKey();
+        Reset();
+        if (parameters is not KeyParameter key || key.KeyLength != KeyLength)
+        {
+            throw new ArgumentException("Expected a 64-byte key. Nonces are carried in the ciphertext.", nameof(parameters));
+        }
+
+        _key = key.GetKey();
+        _encrypt = forEncryption;
+    }
+
+    public void ProcessAadByte(byte input) => ProcessAadBytes([input]);
+
+    public void ProcessAadBytes(byte[] input, int inOff, int len) => ProcessAadBytes(input.AsSpan(inOff, len));
+
+    public void ProcessAadBytes(ReadOnlySpan<byte> input)
+    {
+        EnsureInitialized();
+        _aad.Write(input);
+    }
+
+    public int ProcessByte(byte input, byte[] output, int outOff) => ProcessByte(input, output.AsSpan(outOff));
+
+    public int ProcessByte(byte input, Span<byte> output) => ProcessBytes([input], output);
+
+    public int ProcessBytes(byte[] input, int inOff, int len, byte[] output, int outOff) =>
+        ProcessBytes(input.AsSpan(inOff, len), output.AsSpan(outOff));
+
+    public int ProcessBytes(ReadOnlySpan<byte> input, Span<byte> output)
+    {
+        EnsureInitialized();
+        // Neither layer may release plaintext before both authentication checks finish.
+        _input.Write(input);
+        return 0;
+    }
+
+    public int GetUpdateOutputSize(int len)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(len);
+        return 0;
+    }
+
+    public int GetOutputSize(int len)
+    {
+        EnsureInitialized();
+        ArgumentOutOfRangeException.ThrowIfNegative(len);
+        var size = checked(_input.WrittenCount + len);
+        return _encrypt ? checked(size + Overhead) : Math.Max(0, size - Overhead);
+    }
+
+    public int DoFinal(byte[] output, int outOff) => DoFinal(output.AsSpan(outOff));
+
+    public int DoFinal(Span<byte> output)
+    {
+        if (output.Length < GetOutputSize(0))
+        {
+            throw new OutputLengthException("Output buffer is too short.");
+        }
+
+        _mac = [];
+        try
+        {
+            var result = _encrypt
+                ? Encrypt(_key, _input.WrittenSpan, _aad.WrittenSpan)
+                : Decrypt(_key, _input.WrittenSpan, _aad.WrittenSpan);
+            try
+            {
+                ReadOnlySpan<byte> ciphertext = _encrypt ? result : _input.WrittenSpan;
+                _mac = ciphertext[^TagSize..].ToArray();
+                result.CopyTo(output);
+                return result.Length;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(result);
+            }
+        }
+        catch (CryptographicException error)
+        {
+            throw new InvalidCipherTextException("Invalid ciphertext.", error);
+        }
+        finally
+        {
+            _input.Clear();
+            _aad.Clear();
+        }
+    }
+
+    public byte[] GetMac() => _mac.ToArray();
+
+    public void Reset()
+    {
+        _input.Clear();
+        _aad.Clear();
+        _mac = [];
+    }
+
+    private void EnsureInitialized()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_key is null)
+        {
+            throw new InvalidOperationException("Initialize the cipher before use.");
+        }
+    }
+
+    private void ClearKey()
+    {
+        if (_key is not null)
+        {
+            CryptographicOperations.ZeroMemory(_key);
+            _key = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        Reset();
+        ClearKey();
+        _disposed = true;
+    }
 
     public static byte[] GenerateKey() => new SecureRandom().GenerateSeed(KeyLength);
 
