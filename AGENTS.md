@@ -13,6 +13,11 @@ Read these documents before changing production code:
 When a design decision changes, update the relevant document in the same
 change. Implementation must never become the only source of truth.
 
+## Skills
+
+Before starting work, check the available skills. If a skill matches the task,
+load it and follow it instead of working from memory.
+
 ## Non-negotiable invariants
 
 - Do not add, remove, or update NuGet packages without explicit user approval.
