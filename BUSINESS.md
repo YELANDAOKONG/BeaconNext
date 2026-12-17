@@ -5,6 +5,8 @@
 - [Product](#product)
 - [Accounts](#accounts)
   - [Roles and administration](#roles-and-administration)
+  - [Instance administration](#instance-administration)
+  - [Account state permissions](#account-state-permissions)
   - [Account moderation](#account-moderation)
   - [Memorial accounts](#memorial-accounts)
   - [Account deletion](#account-deletion)
@@ -45,8 +47,9 @@ consist entirely of underscores. Built-in reserved IDs such as `admin` are
 unavailable. Administrators can reserve additional IDs. Existing holders may
 keep a newly reserved ID but cannot reclaim it after giving it up.
 
-Users can change their ID three times in a rolling one-hour window. A change
-in casing alone counts toward this limit without reserving the old spelling.
+Users can change their ID three times in a rolling one-hour window by default.
+The instance can configure this limit. A change in casing alone counts
+toward the limit without reserving the old spelling.
 To change their own ID, users confirm only their current password, even with
 advanced security protection enabled. No TOTP or email code is required.
 Beacon sends a system notification after a successful change.
@@ -63,7 +66,7 @@ Administrators can change a subordinate account's ID under the
 choose a valid, available ID. Beacon records the action and reason in the
 administrative audit, notifies the user, and leaves redirection off by default.
 The change does not count toward the user's limit. Users can view their own
-ID history. Authorized administrators can review changes through audit records.
+ID history. Authorized administrators can review ID history under the role hierarchy.
 ID history is never public.
 
 Every account requires an email address, even when email delivery is disabled.
@@ -100,10 +103,103 @@ Fine-grained administrative permissions are deferred. This includes assigning
 individual administrators permission to send
 [system notifications or publish system announcements](#system-notifications-and-announcements).
 
-Instance administration distinguishes [deployment configuration](ARCHITECTURE.md#configuration)
-from dynamic settings stored in the database, including email templates.
-Permission to edit templates or change email policies does not grant access
-to SMTP credentials or server settings.
+#### Role changes and access
+
+Only `Root` and `Beacon.Console` can grant or revoke `Admin`. They must
+supply a reason. An `Admin` can also resign to become a `User` after
+reauthentication. A `Root` must use the CLI to resign. All role changes take
+effect immediately, revoke all sessions and tokens of the affected account,
+notify the owner, and enter the administrative audit.
+
+After initialization, every operation, including CLI actions, must preserve
+at least one active `Root` able to administer the instance. This includes
+demotion, deletion requests, immediate deletion, suspension, bans, and
+memorialization.
+
+Both administrator roles require ordinary 2FA throughout their tenure.
+Advanced security protection is optional. Users must enable 2FA before
+promotion. Administrators created through the CLI must enroll TOTP at first
+sign-in before gaining access.
+
+Administrators use normal self-service for their own accounts. Except for
+resignation, they cannot administer themselves. The application offers no
+impersonation. Public notices of administrative actions identify the system
+or team. The audit identifies the actual actor.
+
+#### Account information and interventions
+
+Within the role hierarchy administrators can inspect the GUID, email address
+and verification status, registration time and application, invitation source,
+last sign-in time and IP, 2FA and advanced protection status, credential counts
+for passkeys and TOTP, and user ID history. Access to sensitive information
+enters the administrative audit. This access excludes personal audit records,
+passwords and hashes, TOTP secrets, recovery codes, and token values.
+
+Administrators can revoke specific or all sessions of subordinate accounts.
+They must give a reason and notify the owner. Only `Root` and the CLI can
+replace a subordinate account's email address. This requires administrator
+reauthentication, a reason, and verification of the new address when email
+delivery is enabled. The old address need not be verified. On completion,
+revoke all target sessions and tokens, notify the account and the previous
+address, and record the change in the administrative audit.
+
+### Instance administration
+
+Server operators manage [deployment configuration](ARCHITECTURE.md#configuration).
+The administration interface exposes service status only. Neither application
+role can read, download, or edit deployment files or credentials through it.
+
+Dynamic settings live in the database. Changes take effect at runtime across
+the instance, including all cluster nodes. The following permissions govern
+references to configurable settings throughout this document. The CLI can
+also perform every listed operation.
+
+| Scope | Admin and Root | Root only among application roles |
+| --- | --- | --- |
+| Registration | Review applications, manage questions and invitations | Registration mode and invitation issuance policy |
+| Identity | Reserved IDs and email domain lists | ID change limits, old ID holds and administrator badge visibility |
+| Email | View and preview templates | Enable delivery, edit or restore templates, send test emails, set verification code policy |
+| Security | No policy changes | Passwords, credential limits, recovery, reminder intervals, bot challenges per flow and sign-in protection |
+| Sessions and data | No policy changes | Token and session policies including administration, deletion cooling-off and data retention |
+| Operations | Send notifications, publish announcements, toggle maintenance, edit its announcement and search administrative audits | No additional operations |
+
+Only the CLI may clear audit logs manually. Editing templates or email
+policy never grants access to SMTP credentials. Enabling email delivery or
+a bot challenge requires the corresponding deployment settings. An outage
+does not disable the feature or relax verification requirements. Report the
+failure and pause affected flows until the required step can succeed.
+
+#### Administrative sessions
+
+The administration entry uses the same account identity with separate
+authentication for administration. A community session cannot authorize
+administrative API calls. An administrative session expires after 30 minutes
+idle or 12 hours total by default. Expiry leaves the community session intact.
+
+Role changes, forced identity changes, assisted recovery, bans, suspensions,
+account deletion, security configuration and retention changes require a
+password or passkey together with TOTP. Reauthentication covers consecutive
+sensitive actions for five minutes by default within the same administrative
+session. `Root` can configure all three intervals.
+
+### Account state permissions
+
+These rules govern account owners, including those with administrative roles.
+Role permissions, verification requirements, and maintenance restrictions
+still apply. Deleted accounts have no access. An operation must remain
+permitted through completion, including a reset or recovery started earlier.
+
+| Operation | Active | Suspended | Banned | Deletion cooling-off | Memorialized |
+| --- | --- | --- | --- | --- | --- |
+| Sign in and read community content | Yes | Yes | No | Yes | No |
+| Change user ID or write community content | Yes | No | No | No | No |
+| Change email, password or security credentials | Yes | Yes | No | Yes | No |
+| Reset password or recover account | Yes | Yes | No | Yes | No |
+| Manage sessions or view personal audit | Yes | Yes | No | Yes | No |
+| Request or download an archive | Yes | Yes | No | Yes | No |
+| Request deletion | Yes | No | No | No | No |
+| Cancel pending deletion | No | No | No | Yes | No |
+| Exercise administrative authority | By role | No | No | No | No |
 
 ### Account moderation
 
@@ -127,11 +223,17 @@ sanction on an `Admin`, regardless of which peer issued it.
 
 ### Memorial accounts
 
-A user can designate multiple other accounts as trusted accounts. The user or
-any of their designated trusted accounts can submit a memorialization request
-for the user's account. For now, requests require administrator approval before
-they take effect. An administrator can also set or revoke memorial status
-directly.
+A user can designate up to five trusted accounts by default. The instance
+can configure this limit. Each designation requires acceptance. Either party
+can end the relationship. Suspension of a trusted account pauses its authority.
+A ban, deletion, or memorialization of that account ends the relationship.
+
+The owner or an accepted trusted account with current authority can request
+memorialization. Only one request per target can be pending. The requester
+can withdraw it before approval. Requests require administrative approval.
+An authorized administrator can also set or revoke memorial status directly.
+Only an active account can enter memorial status. Revocation returns it to
+active status and clears its interaction setting.
 
 The requester can choose whether other accounts can continue interacting with
 the account during memorial status. The transition immediately revokes all
@@ -152,6 +254,10 @@ authorized administrator takes effect immediately and skips the cooling-off peri
 A ban or suspension applied during the cooling-off period immediately cancels
 the pending deletion request and ends its cooling-off period.
 
+Beacon sends a single reminder 24 hours before scheduled deletion by default.
+The instance can configure the lead time. Cancellation ends the reminder
+schedule. Immediate administrative deletion skips the reminder.
+
 Once deletion takes effect, all existing sessions and tokens are immediately
 revoked. The account's user ID is reserved permanently and its email address
 becomes available for reuse. Account data enters a configurable waiting period
@@ -161,9 +267,17 @@ restoration during the waiting period is currently unavailable.
 
 ### Account data archives
 
-Users can request a one-time download of their own account data at any time
-while they can sign in, including during a suspension or the deletion
-cooling-off period. The archive includes [personal audit records](#operation-auditing)
+Owners can request archives while active, suspended, or in deletion
+cooling-off. The default request interval is seven days. Beacon generates a
+ZIP archive asynchronously with structured data in JSON and notifies the
+owner when ready. By default it allows one download within 48 hours of
+completion. The instance can configure the interval, lifetime, and download
+count. Both request and download require reauthentication, with additional
+TOTP under advanced security protection.
+
+A ban, effective deletion, or memorialization immediately invalidates
+outstanding archives and prevents delivery of pending exports.
+The archive includes [personal audit records](#operation-auditing)
 and excludes authentication credentials, password hashes, and other
 authentication secrets.
 
@@ -171,8 +285,7 @@ For now, the application's full-account archive download is available through
 the account owner's self-service flow. Administrator permissions to process data
 do not grant unrestricted downloads of user archives. This application download
 restriction leaves `Beacon.Console` and its server-side privileges unaffected.
-Account deletion has no separate archive-handling step. Archiving preserves
-the original cleanup deadline for retained account data.
+Archiving preserves the original cleanup deadline for retained account data.
 
 ## Registration and authentication
 
@@ -207,7 +320,7 @@ Beacon generates random codes of 20 uppercase ASCII letters or digits,
 displayed in five groups of four, such as `7K9M-P4WX-8Q2R-6NTB-3H5C`.
 Input ignores case and separator hyphens. Beacon also accepts invitation links.
 
-Instance administrators can configure each setting independently for each
+Root administrators can configure each setting independently for each
 issuer group. The defaults are:
 
 | Setting | Administrators | Regular users |
@@ -266,20 +379,20 @@ available according to the registration mode. A user's email address remains
 unverified, and the user can use community features subject to their account
 status.
 
-Changing an email address requires verification of both the old and new
+A self-service email change requires verification of both the old and new
 addresses when email delivery is enabled. When email delivery is disabled, the
 user can change the address without email verification. Advanced security
 protection additionally requires the current password and TOTP in either case.
 
 Email verification codes are used across flows, including registration,
-email changes, and account recovery. Administrators can configure their
+email changes, and account recovery. Root administrators can configure their
 lifetime, resend interval, and attempt limit. The defaults are 10 minutes,
 60 seconds, and five attempts, respectively. Resending a code invalidates the
 previous code immediately.
 
 #### Bot challenges
 
-Administrators can configure a bot challenge, such as a Cloudflare challenge,
+Root administrators can configure a bot challenge, such as a Cloudflare challenge,
 per flow. This includes public registration, invitation registration, sign-in,
 and account recovery. If a configured challenge service is unavailable, the
 affected flows stop until the challenge can be completed.
@@ -349,7 +462,7 @@ ordinary 2FA must remain enabled and passkey sign-in also requires TOTP.
 | --- | --- |
 | Enable advanced security protection | Current password and TOTP. |
 | Disable advanced security protection | Password and either TOTP or a passkey. If email delivery is enabled, also verify the current email address. Ordinary 2FA stays enabled after this action. |
-| Disable ordinary 2FA | Password. Advanced security protection must be off. |
+| Disable ordinary 2FA | Password. Only users without an administrative role or advanced security protection can disable 2FA. |
 | Add or remove a passkey under advanced protection | Current password and TOTP. |
 | Remove a passkey without advanced protection | Password or TOTP. |
 | Generate recovery codes in settings under advanced protection | Current password and TOTP. |
@@ -357,7 +470,7 @@ ordinary 2FA must remain enabled and passkey sign-in also requires TOTP.
 
 #### Passkeys
 
-An account can register up to 10 passkeys by default. Instance administrators
+An account can register up to 10 passkeys by default. Root administrators
 can change the limit. Beacon supports device-bound and synced passkeys and
 hardware security keys. Users can select an account on their device without
 entering an identifier. The usual advanced security requirements still apply.
@@ -369,7 +482,7 @@ passkey under the same verification rule as any other passkey.
 #### TOTP credentials
 
 Each account can bind up to five independent TOTP secrets by default.
-Instance administrators can change the limit. Each credential uses SHA-1,
+Root administrators can change the limit. Each credential uses SHA-1,
 six digits, and a 30-second time step. Beacon accepts the current step and
 one step on either side. Once a code succeeds, the same credential and time
 step cannot be used again. These parameters are fixed. Users can enter a
@@ -390,7 +503,8 @@ that accept or require TOTP.
 Removing a credential while others remain requires the current password
 and a code from a different bound credential. Removing the last credential
 requires the current password and turns off ordinary 2FA if enabled.
-Advanced security protection prohibits removing the last credential.
+Administrators and users with advanced protection cannot remove their last
+credential through self-service.
 Users replace credentials by adding and removing them. At the limit, they
 must remove one before adding another. Users who lose access to all their
 TOTP credentials can use account recovery.
@@ -414,7 +528,7 @@ enabled, an email.
 ### Password policy and management
 
 The same password policy applies to every role and authentication mode.
-Instance administrators can configure the following settings.
+Root administrators can configure the following settings.
 
 | Setting | Default | Allowed values |
 | --- | --- | --- |
@@ -438,7 +552,7 @@ password is set or changed.
 Passwords do not expire. Mandatory character combinations and periodic
 forced password changes are deferred. While advanced security protection
 is active, Beacon reminds users to change their password every 30 days by
-default. Instance administrators can change the reminder interval.
+default. Root administrators can change the reminder interval.
 Ignoring a reminder never restricts access or triggers a mandatory change.
 
 #### Changing a password
@@ -550,8 +664,8 @@ attempt.
 Failed attempts must never lock an entire account, revoke active sessions,
 or prevent the owner from authenticating from another source. Beacon tracks
 failures per account across sources to detect distributed attempts and
-applies separate IP request limits across accounts. Instance administrators
-configure IP limits and trusted reverse proxies.
+applies separate IP request limits across accounts. The instance can configure
+IP limits. Server operators configure trusted reverse proxies.
 
 | Method | Default failure threshold | Default response |
 | --- | --- | --- |
@@ -560,7 +674,7 @@ configure IP limits and trusted reverse proxies.
 | Recovery code | 5 in 30 minutes | 30-minute cooldown |
 | Email verification code | 5 per issued code | Invalidate that code |
 
-Administrators can configure thresholds, windows, and cooldowns. Counters
+Root administrators can configure thresholds, windows, and cooldowns. Counters
 are independent by method. A cooldown applies only to the affected account,
 source, and method. Rejected retries cannot extend it. Successful verification
 clears the corresponding failure count. Account-wide thresholds trigger
@@ -601,7 +715,7 @@ the personal audit. Other sessions remain active.
 
 An account can have 20 active sessions by default. The instance can change
 or remove the limit. When a new sign-in would exceed the limit, Beacon
-revokes the least recently active session. Administrators can also set an
+revokes the least recently active session. Root administrators can also set an
 absolute session lifetime measured from sign-in. It is disabled by default.
 Refreshing cannot extend an absolute deadline.
 
@@ -653,6 +767,12 @@ the registration rules before account preferences exist.
 
 ### System notifications and announcements
 
+Beacon always sends in-app security notifications for identity, password
+and credential changes, unusual sign-ins, recovery, administrative
+interventions, role and account status changes, deletion requests,
+cancellations and reminders, and archive readiness. Email copies follow
+[email preferences](#email-preferences). The sign-in alert rate limit applies.
+
 Each account has its own inbox for in-app system notifications. All administrators
 can send system notifications and publish system announcements.
 
@@ -693,9 +813,20 @@ administrators. Beacon keeps personal and administrative audit records separate.
   and system management actions performed by other administrators. Actions
   performed through `Beacon.Console` are marked as `Console` in this audit log.
 
-Administrative audit records associated with a deleted account have a separate
-retention period of 30 days by default after account deletion. This period can
-be configured independently of the account data retention period.
+Retention is configurable by category. A more specific category takes
+precedence over a general one.
+
+| Record | Default retention |
+| --- | --- |
+| Personal sign-in and session events | 90 days |
+| Other personal account security events | 365 days |
+| Personal user ID and email change history | Account lifetime |
+| Administrative actions | Indefinite |
+| Administrative records linked to a deleted account | 30 days from deletion |
+
+Account cleanup removes all remaining personal records, including identity
+history. Administrative records follow their separate post-deletion deadline
+regardless of the account data cleanup date.
 
 Only `Beacon.Console` can manually clear audit logs. This restriction applies
 to every administrator role in the application, including `Root`.

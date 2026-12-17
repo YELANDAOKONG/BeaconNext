@@ -72,8 +72,25 @@ secrets must stay out of source control, logs, diagnostics, and API responses.
 The database stores dynamic instance settings, including email templates,
 email domain rules, and verification code policies. Changing a dynamic
 setting does not rewrite deployment configuration.
-The two sources have separate ownership even when
-they affect the same feature.
+
+Server operators also own database, cache, broker, storage, cryptographic
+key storage, network, trusted proxy, logging, telemetry, and bot challenge
+provider configuration. Deployment settings supply service connections and
+credentials. The database owns feature switches and per-flow policies.
+Changes to dynamic settings must propagate across cluster nodes at runtime.
+See [instance administration](BUSINESS.md#instance-administration) for
+permissions and service outage behavior.
+
+## Administrative access
+
+Community and administrative sessions share account identity but have
+separate authorization and expiry. Administrative operations must check the
+current role and [account state](BUSINESS.md#account-state-permissions).
+Profile badges grant no authority. Role changes revoke both session types.
+
+Application use cases enforce the last active Root rule across all entry
+points, including the CLI. Persistence must prevent concurrent changes to
+different accounts from jointly removing the last eligible Root.
 
 ## User identity
 
