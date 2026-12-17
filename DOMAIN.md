@@ -1,4 +1,4 @@
-# Beacon Domain implementation
+# Beacon Domain Implementation
 
 This guide describes how to use the models and policies in `Beacon.Domain`.
 See [Business design](BUSINESS.md) for product rules and

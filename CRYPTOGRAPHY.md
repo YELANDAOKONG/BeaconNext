@@ -1,4 +1,4 @@
-# Beacon Cryptography implementation
+# Beacon Cryptography Implementation
 
 `Beacon.Cryptography` owns the following Beacon-specific compositions over
 BouncyCastle. The `Algorithms` namespace owns composition and framing.
