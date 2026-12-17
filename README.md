@@ -25,6 +25,10 @@ The development host serves the [OpenAPI document](http://localhost:5215/openapi
   and instance operations.
 - [Architecture](ARCHITECTURE.md) describes the solution, technology stack,
   and deployment modes.
+- [Domain implementation](DOMAIN.md) covers account and registration models,
+  policy evaluation and transitions.
+- [Cryptography implementation](CRYPTOGRAPHY.md) covers algorithm parameters,
+  key formats and framing.
 - [Engineering standards](STANDARDS.md) defines the project's coding and
   verification rules.
 

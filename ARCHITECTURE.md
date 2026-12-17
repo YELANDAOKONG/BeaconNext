@@ -120,6 +120,9 @@ separate authorization and expiry. Administrative operations must check the
 current role and [account state](BUSINESS.md#account-state-permissions).
 Profile badges grant no authority. Role changes revoke both session types.
 
+Application rechecks authorization at commit. The CLI is a separate trusted
+entry point. It cannot be selected through an account role.
+
 Application use cases enforce the last active Root rule across all entry
 points, including the CLI. Persistence must prevent concurrent changes to
 different accounts from jointly removing the last eligible Root. The CLI can
@@ -137,135 +140,26 @@ Role retention during cooling-off or memorialization grants no access.
 - **Display name.** A user can change their display name, such as
   `Example My User`.
 
-In the domain, `AccountIdentifier` wraps a nonempty GUID. `UserIdentifier`
-retains the original spelling and uses ordinal case-insensitive equality and
-hashing.
-
-`Accounts/Identity/UserIdentifierPolicy` evaluates spelling changes and
-the rolling quota. Application supplies only the owner's self-service change
-times and selects the administrative path after authorization. An identical
-spelling is a no-op. The window excludes changes exactly one hour old.
-Only a change to a distinct ID needs an availability check and a hold on
-the previous ID. Persistence must enforce uniqueness at commit.
-
-See the [account rules](BUSINESS.md#accounts) for user ID changes, reserved
-IDs, and reuse.
+Persistence enforces case-insensitive uniqueness of user IDs and email
+addresses across accounts and registration applications. Application
+coordinates reservation, transfer and release in the same transaction
+as the corresponding registration or account change.
 
 ## Account lifecycle
 
-`AccountLifecycle` owns the transitions between active, deletion cooling-off,
-suspended, banned, memorialized, and deleted states. An active account enters
-the cooling-off period with a deletion request that has its own ID and deadline.
-Cancellation and completion match the pending request by ID. Maintenance
-pauses the remaining time on pending requests.
-Completion and reminder checks use the adjusted deadline after resumption.
-A sanction before expiry clears the request in the same transition.
+Domain evaluates state transitions at a caller-supplied instant. Application
+uses the same instant for authorization and due transitions, and coordinates
+session revocation, identifier reservations and auditing. Persistence must
+reject stale lifecycle updates and serialize competing registration decisions.
 
-The domain groups identity values in `Accounts/Identifiers` and lifecycle
-rules in `Accounts/Lifecycle`. The caller supplies the time of evaluation.
-`State` represents the last applied transition. `Allows` checks only lifecycle
-eligibility, accounting for elapsed sanctions and denying access at the
-deletion deadline even before cleanup runs. Before applying a command, the
-application processes any due sanction expiry with `ExpireSanction` using the
-same instant. It completes due deletions against their original request IDs.
-The application checks maintenance, roles, authentication and operation
-rules separately. Role changes are independent of lifecycle transitions.
-
-An active account can enter [memorial status](BUSINESS.md#memorial-accounts).
-The lifecycle stores the interaction setting and blocks sign-in. Revoking
-memorial status returns the account to active and clears the setting.
-
-An approved memorialization request and an authorized direct administrative
-action use the same lifecycle transition. The application checks whether a
-request came from the account owner or a designated trusted account, requires
-administrative approval for requests, and revokes existing sessions and tokens
-when memorial status begins. Account content is retained.
-
-Application use cases authorize account operations and coordinate effects such
-as session revocation, identifier reservations, and auditing. Persistence must
-reject concurrent updates based on a stale lifecycle state.
+See the [Domain implementation guide](DOMAIN.md) for account permissions,
+identity policies, registration review and lifecycle transitions.
 
 ## Cryptography
 
-`Beacon.Cryptography` owns the following Beacon-specific compositions over
-BouncyCastle. The `Algorithms` namespace owns composition and framing.
-The `Keys` namespace owns P-256, P-384 and P-521 key generation and point
-encoding. `Keys.Signatures` owns the hybrid signature key generator and key
-parameters. `Keys.Exchanges` owns the exchange key generator and key
-parameters. Signing and key exchange both use P-384 with independent keys.
-Algorithm instances are stateful and must not be shared concurrently.
+`Beacon.Cryptography` owns Beacon's encryption, signature and key exchange
+implementations over BouncyCastle. Signing and key exchange use independent
+keys. Algorithm instances are stateful and must not be shared concurrently.
 
-All sizes below are bytes. Integers are unsigned, fixed-width
-and big-endian. P-384 points use uncompressed SEC 1 encoding (97 bytes).
-SHA-512 is used for configurable message hashes and HKDF. Standard internal
-functions of ML-DSA, ML-KEM and both AEAD modes remain unchanged.
-
-- `LayeredEncryption` takes 64 random or derived bytes. The first 32 key
-  AES-256-GCM and the last 32 key Twofish-256-EAX. The outer plaintext is
-  the random EAX nonce (16), EAX ciphertext and EAX tag (16). The wire
-  format is the random GCM nonce (12), GCM ciphertext and GCM tag (16).
-  Both layers authenticate the same caller-supplied associated data.
-  The static one-shot methods and the `IAeadCipher` interface share the
-  same format. Initialize with a 64-byte `KeyParameter`. Encryption
-  generates both nonces internally. Supply AAD separately for each
-  message. Updates buffer the whole message and return zero. Bound message
-  sizes before buffering. Only `DoFinal` releases output and it clears
-  buffered input and AAD after processing. `GetMac` returns the outer tag.
-  Dispose the cipher to clear its key copy.
-  Rotate keys well before 2^32 encryptions per key across all senders.
-- `HybridSignatureKeyGenerator` implements BouncyCastle's
-  `IAsymmetricCipherKeyPairGenerator`. Call `GenerateKeyPair()` explicitly.
-  The generator defaults to a secure random source. Optional `Init` takes
-  a random source and a fixed RSA strength of 3072 bits.
-  `HybridSignature` implements `ISigner` and takes an optional application
-  domain at construction. Call `Init(true, pair.Private)` to sign or
-  `Init(false, pair.Public)` to verify. Use `Update` or `BlockUpdate` to
-  stream the message. Finalization and reset restore the domain framing.
-  Use `HybridSignatureKeyParameters.ExportPublicKey()` and `FromPublicKey`
-  for public key transport. Private keys remain in memory.
-  The public key concatenates P-384, the RSA-3072 modulus (384, fixed
-  exponent 65537) and the ML-DSA-65 public key (1952). All three signatures
-  cover the same message and must verify. Order is deterministic ECDSA
-  with SHA-512 (96, P1363), RSA-PSS with SHA-512, MGF1-SHA-512 and 64-byte
-  salt (384), then HashML-DSA-65 with SHA-512 and empty context (3309).
-  Authenticate the complete public key as a unit.
-- `HybridExchangeKeyGenerator` implements `IAsymmetricCipherKeyPairGenerator`.
-  Generate a fresh recipient pair explicitly with `GenerateKeyPair()`.
-  Use `HybridExchangeKeyParameters.ExportPublicKey()` and `FromPublicKey`
-  for transport. Construct `HybridExchange` with the optional domain.
-  Initialize through `IKemEncapsulator.Init(pair.Public)` on the sender
-  and `IKemDecapsulator.Init(pair.Private)` on the recipient. Supply
-  buffers of exactly `EncapsulationLength` and `SecretLength` bytes.
-  The recipient publishes P-384, RFC 7919
-  ffdhe3072 (384) and ML-KEM-768 (1184) public keys in that order.
-  Encapsulation returns the sender's fresh P-384 and ffdhe3072 public
-  keys followed by the ML-KEM ciphertext (1088). Decapsulation consumes
-  the private key across all instances and domains once both lengths pass validation,
-  even if subsequent cryptographic processing fails.
-  HKDF-SHA-512 with absent salt takes the ECDH x coordinate (48), DH
-  secret (384) and ML-KEM secret (32) concatenated in order. Its info
-  concatenates the exchange prefix below, the complete encapsulation and
-  either ASCII `AES-256-GCM` or `Twofish-256-EAX`. Derive 32 bytes per
-  label and concatenate the two outputs in that order.
-  Callers must authenticate the exchange transcript and peer identities,
-  confirm key agreement before relying on it, and clear shared key buffers
-  after use. Modified ML-KEM ciphertext can yield a different shared key
-  without an exception. Discard the instance after use.
-
-### Domain separation
-
-Both operations prefix their inputs with the ASCII suite label, one zero
-byte, a four-byte big-endian domain length, the exact application domain
-bytes and the complete fixed-width public key (recipient for exchange).
-The default domain is empty. Applications sharing keys across purposes
-must select distinct, locally agreed domains for each purpose and role.
-Never accept the expected domain solely from the peer.
-
-- Signing uses `Beacon/Signature/ECDSA-P384/RSA-PSS-3072/HashML-DSA-65/SHA512`.
-  Each component signs the prefix, its ASCII label (`ECDSA`, `RSA-PSS`
-  or `HashML-DSA`), one zero byte and the message.
-- Exchange uses `Beacon/Exchange/ECDHE-P384/FFDHE3072/ML-KEM-768/HKDF-SHA512`.
-  Different domains yield different keys. Confirm the key before use.
-
-Earlier unframed signatures must be reissued. Upgrade exchange peers
-together and establish fresh keys. There is no legacy fallback.
+See the [Cryptography implementation guide](CRYPTOGRAPHY.md) for key formats,
+algorithm parameters, framing and domain separation.
