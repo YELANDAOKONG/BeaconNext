@@ -85,6 +85,11 @@ deletion.
 `Root` is the highest administrative role in the application. `Root` and
 `Admin` accounts cannot perform administrative actions on peers of the same role.
 
+Account profiles display a distinct badge for `Root` and `Admin` by default.
+The profile API provides a role indicator so clients can render the appropriate
+badge. The indicator is for display only. Authorization uses the account's
+current permissions.
+
 `Beacon.Console` runs on the instance server and has the highest administrative
 privileges. It can manage the instance and accounts of any role. Granting or
 revoking the `Root` role is performed through this CLI. A new instance starts
@@ -94,6 +99,11 @@ with no accounts. The server operator uses `Beacon.Console` to create the first
 Fine-grained administrative permissions are deferred. This includes assigning
 individual administrators permission to send
 [system notifications or publish system announcements](#system-notifications-and-announcements).
+
+Instance administration distinguishes [deployment configuration](ARCHITECTURE.md#configuration)
+from dynamic settings stored in the database, including email templates.
+Permission to edit templates or change email policies does not grant access
+to SMTP credentials or server settings.
 
 ### Account moderation
 

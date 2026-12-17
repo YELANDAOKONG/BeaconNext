@@ -62,6 +62,19 @@ Store the SQLite database file on a persistent volume or in a host directory. In
 
 The repository contains the .NET 11 solution scaffold and package references. The stack and deployment modes describe the target architecture. Service registration and deployment configuration will follow this design.
 
+## Configuration
+
+ASP.NET deployment configuration (`config.json` in this design) holds mail
+transport settings, including the SMTP host, port, authentication credentials,
+TLS mode (implicit TLS or STARTTLS), and other connection options. Deployment
+secrets must stay out of source control, logs, diagnostics, and API responses.
+
+The database stores dynamic instance settings, including email templates,
+email domain rules, and verification code policies. Changing a dynamic
+setting does not rewrite deployment configuration.
+The two sources have separate ownership even when
+they affect the same feature.
+
 ## User identity
 
 - **GUID.** The globally unique, read-only identifier for a user within Beacon.
