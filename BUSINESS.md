@@ -129,7 +129,8 @@ deletion cooling-off period are mutually exclusive.
 
 ### Account deletion
 
-Users can request deletion of their own account. A request starts a configurable
+Users can request deletion of their own account. Under advanced security
+protection, they must verify their password and TOTP. A request starts a configurable
 cooling-off period of seven days by default. During this period, users can sign
 in, read community content, perform account security operations, and cancel the
 deletion request. Community write operations are blocked. Deletion by an
@@ -254,7 +255,8 @@ status.
 
 Changing an email address requires verification of both the old and new
 addresses when email delivery is enabled. When email delivery is disabled, the
-user can change the address directly.
+user can change the address without email verification. Advanced security
+protection additionally requires the current password and TOTP in either case.
 
 Email verification codes are used across flows, including registration,
 email changes, and account recovery. Administrators can configure their
@@ -319,17 +321,26 @@ sign-in method. When ordinary two-factor authentication (2FA) is enabled,
 password sign-in requires TOTP. Passkey sign-in can complete directly in that
 mode.
 
-Users can enable or disable ordinary 2FA. To enable advanced security
-protection, the user must bind and verify TOTP and confirm that they have saved
-their recovery codes. While advanced security protection is active, 2FA must
-remain enabled and passkey sign-in also requires TOTP.
+#### Advanced security protection
+
+To enable advanced security protection, users must have a password, at least
+one bound TOTP credential, ordinary 2FA enabled, and a set of recovery codes
+they have confirmed saving. Email delivery, when enabled, also requires a
+verified email address. A passkey is optional.
+
+Enabling or disabling protection from account settings immediately revokes
+all other sessions and replaces the current session's tokens. While protected,
+ordinary 2FA must remain enabled and passkey sign-in also requires TOTP.
 
 | Security action | Required verification |
 | --- | --- |
-| Disable ordinary 2FA | Password. Advanced security protection must be off. |
-| Remove a passkey | Password or TOTP. |
-| Generate a new set of recovery codes from account settings | Passkey, TOTP, or password. |
+| Enable advanced security protection | Current password and TOTP. |
 | Disable advanced security protection | Password and either TOTP or a passkey. If email delivery is enabled, also verify the current email address. Ordinary 2FA stays enabled after this action. |
+| Disable ordinary 2FA | Password. Advanced security protection must be off. |
+| Add or remove a passkey under advanced protection | Current password and TOTP. |
+| Remove a passkey without advanced protection | Password or TOTP. |
+| Generate recovery codes in settings under advanced protection | Current password and TOTP. |
+| Generate recovery codes in settings without advanced protection | Passkey, TOTP, or password. |
 
 #### Passkeys
 
@@ -450,28 +461,72 @@ Signing in with a passkey does not bypass this step.
 
 ### Password reset and account recovery
 
-Password reset is a separate self-service email flow. Completing the reset
-revokes existing sessions and their tokens. The account's TOTP, passkeys, and
-advanced security protection remain in effect. Users who need administrator
-assistance arrange it privately outside Beacon.
+Self-service email password reset remains available under advanced security
+protection. Completing a reset revokes all sessions and tokens. TOTP, passkeys,
+and advanced security protection remain in effect. A protected account still
+requires TOTP at the next sign-in.
 
-Recovery codes are used exclusively in the dedicated account recovery flow.
-Each code consists of exactly 64 uppercase ASCII letters or digits (`A-Z`,
-`0-9`). An instance issues 10 codes per set by default. Administrators can
-configure the number of codes and the recovery session lifetime, which
-defaults to 30 minutes from session creation.
+#### Recovery codes
 
-When email delivery is enabled, account recovery requires both email
-verification and a valid recovery code. When email delivery is disabled,
-validating a recovery code is sufficient. The code is single-use and is
-consumed as soon as verification succeeds and Beacon establishes the recovery
-session.
+Users can generate recovery codes even with 2FA off. Each code contains
+64 uppercase ASCII letters or digits, displayed in eight groups of eight
+separated by hyphens. Input ignores case, spaces, and hyphens. The instance
+can configure the number of codes per set, which defaults to 10.
 
-The dedicated recovery session allows the user to reset their password and
-rebind TOTP. Completing recovery revokes all existing sessions and their tokens,
-invalidates the remaining recovery codes, and issues a new set. Existing
-passkeys remain bound to the account, and the user can remove them through
-account settings.
+Beacon shows codes only at generation and supports copying and plain-text
+download. Users confirm saving them by checking a box and confirming, without
+having to download or re-enter a code. Afterwards, settings show only the
+generation time, remaining count, and most recent use time.
+
+Successfully generating a replacement set in settings immediately invalidates
+all previous codes and cancels pending recovery sessions. Regular sign-in
+sessions remain active. Beacon records the action in the personal audit and
+sends a system notification and, when email delivery is enabled, an email.
+
+Exhausting the codes leaves all protections in place. Users who can sign in
+can generate a new set. Those unable to sign in or recover access must
+contact an administrator.
+
+#### Recovery sessions
+
+Only the dedicated recovery flow accepts recovery codes. Users can identify
+their account by `@userID`, `#GUID`, or email address. Email remains unavailable
+as a normal sign-in identifier. Recovery requires a valid code and, when
+email delivery is enabled, email verification.
+
+Establishing a recovery session consumes the verified code and immediately
+revokes any previous recovery session for that account. The instance can
+configure the session lifetime, which defaults to 30 minutes from creation.
+If recovery expires or is abandoned, the code stays consumed. Pending changes
+are discarded and existing credentials and normal sessions remain valid.
+
+Recovery permits setting a new password and replacing all old TOTP credentials
+with newly enrolled ones. It cannot change the email address, user ID, or
+other account details. Advanced security protection stays enabled on protected
+accounts, which must verify at least one new TOTP credential before completion.
+
+Completing recovery applies the pending changes, revokes all sessions and
+tokens, invalidates remaining recovery codes, and issues a new set. Existing
+passkeys remain bound and can be removed later through account settings.
+
+#### Administrator-assisted recovery
+
+Administrators verify the user's identity outside Beacon, reauthenticate
+themselves, and provide a reason for each intervention. The following table
+lists the roles of accounts each administrator can assist.
+
+| Action | Admin | Root | Beacon.Console |
+| --- | --- | --- | --- |
+| Reset password | User | User, Admin | All roles |
+| Clear TOTP credentials | User | User, Admin | All roles |
+| Clear passkeys | User | User, Admin | All roles |
+| Disable advanced security protection | None | User, Admin | All roles |
+
+Clearing TOTP requires advanced security protection to be off. Only an
+authorized administrator can disable protection first. Each intervention
+immediately revokes all sessions and tokens of the affected account, notifies
+the user, and creates an administrative audit record. Administrators cannot
+view existing passwords, TOTP secrets, or recovery codes.
 
 ### Sessions and tokens
 

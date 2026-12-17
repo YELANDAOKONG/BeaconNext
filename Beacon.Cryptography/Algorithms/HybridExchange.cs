@@ -16,6 +16,10 @@ namespace Beacon.Cryptography.Algorithms;
 
 public sealed class HybridExchange
 {
+    private static ReadOnlySpan<byte> Suite =>
+        "Beacon/Exchange/ECDHE-P384/FFDHE3072/ML-KEM-768/HKDF-SHA512"u8;
+
+    private const int AesKeySize = 32;
     private const int DhSize = 3072 / 8;
     private const int ClassicalSize = P384KeyEncoding.PublicKeySize + DhSize;
     private const int MlSecretSize = 32;
@@ -44,7 +48,8 @@ public sealed class HybridExchange
     public byte[] ExportPublicKey() =>
         [.. EncodeClassical(_ec, _dh), .. ((MLKemPublicKeyParameters)_ml.Public).GetEncoded()];
 
-    public static byte[] Encapsulate(ReadOnlySpan<byte> publicKey, Span<byte> sharedKey)
+    public static byte[] Encapsulate(ReadOnlySpan<byte> publicKey, Span<byte> sharedKey,
+        ReadOnlySpan<byte> domain = default)
     {
         if (publicKey.Length != PublicKeyLength)
         {
@@ -64,7 +69,7 @@ public sealed class HybridExchange
         try
         {
             kem.Encapsulate(packet.AsSpan(ClassicalSize), secret);
-            Derive(ec, dh, recipient, secret, recipient, packet, sharedKey);
+            Derive(ec, dh, recipient, secret, recipient, packet, sharedKey, domain);
             return packet;
         }
         finally
@@ -73,7 +78,8 @@ public sealed class HybridExchange
         }
     }
 
-    public void Decapsulate(ReadOnlySpan<byte> encapsulation, Span<byte> sharedKey)
+    public void Decapsulate(ReadOnlySpan<byte> encapsulation, Span<byte> sharedKey,
+        ReadOnlySpan<byte> domain = default)
     {
         if (encapsulation.Length != EncapsulationLength)
         {
@@ -93,7 +99,7 @@ public sealed class HybridExchange
         try
         {
             kem.Decapsulate(packet.AsSpan(ClassicalSize), secret);
-            Derive(_ec, _dh, packet, secret, ExportPublicKey(), packet, sharedKey);
+            Derive(_ec, _dh, packet, secret, ExportPublicKey(), packet, sharedKey, domain);
         }
         finally
         {
@@ -121,7 +127,8 @@ public sealed class HybridExchange
             .. BigIntegers.AsUnsignedByteArray(DhSize, ((DHPublicKeyParameters)dh.Public).Y)];
 
     private static void Derive(AsymmetricCipherKeyPair ec, AsymmetricCipherKeyPair dh, byte[] peer,
-        ReadOnlySpan<byte> secret, byte[] recipient, byte[] packet, Span<byte> sharedKey)
+        ReadOnlySpan<byte> secret, byte[] recipient, byte[] packet, Span<byte> sharedKey,
+        ReadOnlySpan<byte> domain)
     {
         var ecPeer = P384KeyEncoding.DecodePublicKey(peer.AsSpan(0, P384KeyEncoding.PublicKeySize));
         var dhPeer = new DHPublicKeyParameters(new BigInteger(1, peer, P384KeyEncoding.PublicKeySize, DhSize), _group);
@@ -135,14 +142,20 @@ public sealed class HybridExchange
             BigIntegers.AsUnsignedByteArray(ecdh.CalculateAgreement(ecPeer), input, 0, P384KeyEncoding.FieldSize);
             BigIntegers.AsUnsignedByteArray(ffdhe.CalculateAgreement(dhPeer), input, P384KeyEncoding.FieldSize, DhSize);
             secret.CopyTo(input.AsSpan(P384KeyEncoding.FieldSize + DhSize));
-            byte[] info = [.. "Beacon/P384/FFDHE3072/MLKEM768/SHA512"u8, .. recipient, .. packet];
-            var hkdf = new HkdfBytesGenerator(new Sha512Digest());
-            hkdf.Init(new HkdfParameters(input, null, info));
-            hkdf.GenerateBytes(sharedKey);
+            var prefix = HybridDomain.CreatePrefix(Suite, domain, recipient);
+            DeriveKey(input, [.. prefix, .. packet, .. "AES-256-GCM"u8], sharedKey[..AesKeySize]);
+            DeriveKey(input, [.. prefix, .. packet, .. "Twofish-256-EAX"u8], sharedKey[AesKeySize..]);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(input);
         }
+    }
+
+    private static void DeriveKey(byte[] input, byte[] info, Span<byte> output)
+    {
+        var hkdf = new HkdfBytesGenerator(new Sha512Digest());
+        hkdf.Init(new HkdfParameters(input, null, info));
+        hkdf.GenerateBytes(output);
     }
 }

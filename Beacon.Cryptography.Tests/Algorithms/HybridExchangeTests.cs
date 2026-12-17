@@ -6,6 +6,7 @@ namespace Beacon.Cryptography.Tests.Algorithms;
 
 public sealed class HybridExchangeTests
 {
+    private const int ComponentKeySize = HybridExchange.SharedKeyLength / 2;
     private const int PointSize = 97;
     private const int DhSize = 384;
     private const int CoefficientPairSize = 3;
@@ -46,7 +47,6 @@ public sealed class HybridExchangeTests
         Assert.ThrowsAny<ArgumentException>(() => HybridExchange.Encapsulate(key, output));
     }
 
-
     [Fact]
     public void Encapsulate_InvalidPointPrefix_RejectsPublicKey()
     {
@@ -67,5 +67,35 @@ public sealed class HybridExchangeTests
         Assert.Equal("encapsulation", error.ParamName);
         recipient.Decapsulate(packet, received);
         Assert.True(CryptographicOperations.FixedTimeEquals(sent, received));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Decapsulate_ExplicitDomain_MatchesOnlyWithinDomain(bool sameDomain)
+    {
+        var recipient = new HybridExchange();
+        var sent = new byte[HybridExchange.SharedKeyLength];
+        var received = new byte[sent.Length];
+        var packet = HybridExchange.Encapsulate(recipient.ExportPublicKey(), sent, "session"u8);
+        recipient.Decapsulate(packet, received, sameDomain ? "session"u8 : "session\0"u8);
+        Assert.False(CryptographicOperations.FixedTimeEquals(
+            sent.AsSpan(0, ComponentKeySize), sent.AsSpan(ComponentKeySize)));
+        Assert.Equal(sameDomain, CryptographicOperations.FixedTimeEquals(
+            sent.AsSpan(0, ComponentKeySize), received.AsSpan(0, ComponentKeySize)));
+        Assert.Equal(sameDomain, CryptographicOperations.FixedTimeEquals(
+            sent.AsSpan(ComponentKeySize), received.AsSpan(ComponentKeySize)));
+    }
+
+    [Fact]
+    public void Decapsulate_InvalidPoint_ConsumesRecipientAcrossDomains()
+    {
+        var recipient = new HybridExchange();
+        var output = new byte[HybridExchange.SharedKeyLength];
+        var packet = HybridExchange.Encapsulate(recipient.ExportPublicKey(), output, "session"u8);
+        var invalid = packet.ToArray();
+        invalid[0] = 0;
+        Assert.ThrowsAny<ArgumentException>(() => recipient.Decapsulate(invalid, output, "other"u8));
+        Assert.Throws<InvalidOperationException>(() => recipient.Decapsulate(packet, output, "session"u8));
     }
 }

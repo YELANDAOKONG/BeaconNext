@@ -1,56 +1,137 @@
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Digests;
 using Org.BouncyCastle.Crypto.Engines;
-using Org.BouncyCastle.Crypto.Generators;
-using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
-using Org.BouncyCastle.Math;
-using Org.BouncyCastle.Security;
 
 using Beacon.Cryptography.Keys;
+using Beacon.Cryptography.Keys.Signatures;
 
 namespace Beacon.Cryptography.Algorithms;
 
-public sealed class HybridSignature
+public sealed class HybridSignature : ISigner
 {
-    private const int RsaSize = 3072 / 8;
-    private const int EcSignatureSize = 2 * P384KeyEncoding.FieldSize;
-    private const int MlPublicSize = 1952;
-    private const int MlSignatureSize = 3309;
-    public const int PublicKeyLength = P384KeyEncoding.PublicKeySize + RsaSize + MlPublicSize;
-    public const int SignatureLength = EcSignatureSize + RsaSize + MlSignatureSize;
-    private const int PublicExponent = 65537;
-    private const int PrimeCertainty = 128;
+    private static ReadOnlySpan<byte> Suite =>
+        "Beacon/Signature/ECDSA-P384/RSA-PSS-3072/HashML-DSA-65/SHA512"u8;
+
     private const int SaltSize = 64;
+    private const int RsaSize = HybridSignatureKeyParameters.RsaSize;
+    private const int EcSignatureSize = 2 * P384KeyEncoding.FieldSize;
+    private const int MlSignatureSize = 3309;
+    public const int PublicKeyLength = HybridSignatureKeyParameters.PublicKeyLength;
+    public const int SignatureLength = EcSignatureSize + RsaSize + MlSignatureSize;
 
-    private static readonly BigInteger _exponent = BigInteger.ValueOf(PublicExponent);
-    private static readonly MLDsaParameters _mlParameters = MLDsaParameters.ml_dsa_65_with_sha512;
-    private readonly AsymmetricCipherKeyPair _ec;
-    private readonly AsymmetricCipherKeyPair _rsa;
-    private readonly AsymmetricCipherKeyPair _ml;
+    private readonly byte[] _domain;
+    private readonly ISigner _ec = new DsaDigestSigner(
+        new ECDsaSigner(new HMacDsaKCalculator(new Sha512Digest())), new Sha512Digest(), PlainDsaEncoding.Instance);
+    private readonly ISigner _rsa = new PssSigner(new RsaBlindedEngine(), new Sha512Digest(), SaltSize);
+    private readonly ISigner _ml = new HashMLDsaSigner(HybridSignatureKeyParameters.MlParameters, false);
+    private byte[]? _prefix;
+    private bool _forSigning;
 
-    public HybridSignature()
+    public HybridSignature(ReadOnlySpan<byte> domain = default)
     {
-        var random = new SecureRandom();
-        _ec = P384KeyGenerator.Generate(random);
-        var rsa = new RsaKeyPairGenerator();
-        rsa.Init(new RsaKeyGenerationParameters(_exponent, random, RsaSize * 8, PrimeCertainty));
-        _rsa = rsa.GenerateKeyPair();
-        var ml = new MLDsaKeyPairGenerator();
-        ml.Init(new MLDsaKeyGenerationParameters(random, _mlParameters));
-        _ml = ml.GenerateKeyPair();
+        _domain = domain.ToArray();
     }
 
-    public byte[] ExportPublicKey() =>
-        [.. P384KeyEncoding.EncodePublicKey((ECPublicKeyParameters)_ec.Public),
-            .. ((RsaKeyParameters)_rsa.Public).Modulus.ToByteArrayUnsigned(),
-            .. ((MLDsaPublicKeyParameters)_ml.Public).GetEncoded()];
+    public string AlgorithmName => System.Text.Encoding.ASCII.GetString(Suite);
 
-    public byte[] Sign(ReadOnlySpan<byte> message) =>
-        [.. SignPart(Ecdsa(), _ec.Private, message), .. SignPart(RsaPss(), _rsa.Private, message),
-            .. SignPart(new HashMLDsaSigner(_mlParameters, false), _ml.Private, message)];
+    public int GetMaxSignatureSize() => SignatureLength;
 
-    public static bool Verify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
+    public void Init(bool forSigning, ICipherParameters parameters)
+    {
+        _prefix = null;
+        if (parameters is not HybridSignatureKeyParameters key || key.IsPrivate != forSigning)
+        {
+            throw new ArgumentException("Expected a hybrid signature key matching the operation.", nameof(parameters));
+        }
+
+        _ec.Init(forSigning, key.Ec);
+        _rsa.Init(forSigning, key.Rsa);
+        _ml.Init(forSigning, key.Ml);
+        _forSigning = forSigning;
+        _prefix = HybridDomain.CreatePrefix(Suite, _domain, key.ExportPublicKey());
+        Reset();
+    }
+
+    public void Reset()
+    {
+        if (_prefix is null)
+        {
+            return;
+        }
+
+        // Reset must restore the framing even after a failed verification.
+        StartComponent(_ec, _prefix, "ECDSA\0"u8);
+        StartComponent(_rsa, _prefix, "RSA-PSS\0"u8);
+        StartComponent(_ml, _prefix, "HashML-DSA\0"u8);
+    }
+
+    private static void StartComponent(ISigner signer, byte[] prefix, ReadOnlySpan<byte> label)
+    {
+        signer.Reset();
+        signer.BlockUpdate(prefix);
+        signer.BlockUpdate(label);
+    }
+
+    public void Update(byte input) => BlockUpdate([input]);
+
+    public void BlockUpdate(byte[] input, int inOff, int inLen) => BlockUpdate(input.AsSpan(inOff, inLen));
+
+    public void BlockUpdate(ReadOnlySpan<byte> input)
+    {
+        if (_prefix is null)
+        {
+            throw new InvalidOperationException("Initialize the signer before supplying a message.");
+        }
+
+        _ec.BlockUpdate(input);
+        _rsa.BlockUpdate(input);
+        _ml.BlockUpdate(input);
+    }
+
+    public byte[] GenerateSignature()
+    {
+        if (_prefix is null || !_forSigning)
+        {
+            throw new InvalidOperationException("Initialize with a private key before signing.");
+        }
+
+        try
+        {
+            return [.. _ec.GenerateSignature(), .. _rsa.GenerateSignature(), .. _ml.GenerateSignature()];
+        }
+        finally
+        {
+            Reset();
+        }
+    }
+
+    public bool VerifySignature(byte[] signature)
+    {
+        if (_prefix is null || _forSigning)
+        {
+            throw new InvalidOperationException("Initialize with a public key before verification.");
+        }
+
+        try
+        {
+            return signature.Length == SignatureLength
+                && _ec.VerifySignature(signature[..EcSignatureSize])
+                && _rsa.VerifySignature(signature[EcSignatureSize..(EcSignatureSize + RsaSize)])
+                && _ml.VerifySignature(signature[^MlSignatureSize..]);
+        }
+        catch (Exception error) when (error is ArgumentException or CryptoException or ArithmeticException)
+        {
+            return false;
+        }
+        finally
+        {
+            Reset();
+        }
+    }
+
+    public static bool Verify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message,
+        ReadOnlySpan<byte> signature, ReadOnlySpan<byte> domain = default)
     {
         if (publicKey.Length != PublicKeyLength || signature.Length != SignatureLength)
         {
@@ -59,42 +140,14 @@ public sealed class HybridSignature
 
         try
         {
-            var ec = P384KeyEncoding.DecodePublicKey(publicKey[..P384KeyEncoding.PublicKeySize]);
-            var modulus = new BigInteger(1, publicKey.Slice(P384KeyEncoding.PublicKeySize, RsaSize).ToArray());
-            if (modulus.BitLength != RsaSize * 8)
-            {
-                return false;
-            }
-
-            var rsa = new RsaKeyParameters(false, modulus, _exponent);
-            var ml = MLDsaPublicKeyParameters.FromEncoding(_mlParameters, publicKey[^MlPublicSize..].ToArray());
-            return VerifyPart(Ecdsa(), ec, message, signature[..EcSignatureSize])
-                && VerifyPart(RsaPss(), rsa, message, signature.Slice(EcSignatureSize, RsaSize))
-                && VerifyPart(new HashMLDsaSigner(_mlParameters, false), ml, message, signature[^MlSignatureSize..]);
+            var verifier = new HybridSignature(domain);
+            verifier.Init(false, HybridSignatureKeyParameters.FromPublicKey(publicKey));
+            verifier.BlockUpdate(message);
+            return verifier.VerifySignature(signature.ToArray());
         }
         catch (Exception error) when (error is ArgumentException or CryptoException or ArithmeticException)
         {
             return false;
         }
-    }
-
-    private static ISigner Ecdsa() => new DsaDigestSigner(
-        new ECDsaSigner(new HMacDsaKCalculator(new Sha512Digest())), new Sha512Digest(), PlainDsaEncoding.Instance);
-
-    private static ISigner RsaPss() => new PssSigner(new RsaBlindedEngine(), new Sha512Digest(), SaltSize);
-
-    private static byte[] SignPart(ISigner signer, AsymmetricKeyParameter key, ReadOnlySpan<byte> message)
-    {
-        signer.Init(true, key);
-        signer.BlockUpdate(message);
-        return signer.GenerateSignature();
-    }
-
-    private static bool VerifyPart(ISigner signer, AsymmetricKeyParameter key, ReadOnlySpan<byte> message,
-        ReadOnlySpan<byte> signature)
-    {
-        signer.Init(false, key);
-        signer.BlockUpdate(message);
-        return signer.VerifySignature(signature.ToArray());
     }
 }

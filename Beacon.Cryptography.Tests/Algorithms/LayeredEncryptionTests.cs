@@ -36,4 +36,13 @@ public sealed class LayeredEncryptionTests
         encrypted[^1] ^= 1;
         Assert.Throws<CryptographicException>(() => LayeredEncryption.Decrypt(key, encrypted, "context"u8));
     }
+
+    [Fact]
+    public void Decrypt_OppositeDirectionInAssociatedData_RejectsCiphertext()
+    {
+        var key = LayeredEncryption.GenerateKey();
+        var ciphertext = LayeredEncryption.Encrypt(key, "payload"u8, "client-to-server"u8);
+        Assert.Throws<CryptographicException>(() =>
+            LayeredEncryption.Decrypt(key, ciphertext, "server-to-client"u8));
+    }
 }
